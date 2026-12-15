@@ -25,7 +25,7 @@ One Git repository tying together the three open-source Mobilint ARIES (MLA100) 
 
 | Path | Repository | Role | Language | License |
 | --- | --- | --- | --- | --- |
-| `driver/` | [aries-open-driver](https://github.com/XylolabsInc/aries-open-driver) | Linux PCIe kernel module (`aries_open.ko`), `/dev/aries*` ioctl ABI + `FAST_ABI v1`, `hwmon` telemetry, DKMS | C | GPL-2.0-only |
+| `driver/` | [aries-open-driver](https://github.com/XylolabsInc/aries-open-driver) | Linux PCIe kernel module (`aries_open.ko`, derived from Mobilint `aries-driver 1.15` plus Xylolabs hardening and `FAST_ABI v1`), `hwmon` telemetry, DKMS | C | GPL-2.0-only |
 | `runtime/` | [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime) | Pure-Rust `.mxq` v7/v8 runtime (`aries-rt` CLI, `libaries_open_rt` C ABI, in-process mock device) | Rust | Apache-2.0 |
 | `compiler/` | [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler) | ONNX-to-MXQ compiler (`mxcc`), 64-bit ARIES disassembler, INT8/INT4 quantizers, host simulator | Rust | Apache-2.0 |
 
@@ -84,10 +84,14 @@ To pull the latest `main` commits across all three submodules:
 make update
 ```
 
-## Benchmarks
+## Documentation
 
-The [vision benchmark](bench/README.md) compares the open and official stacks
-on the same card, with reproducible dataset subsets and recorded provenance.
+- [docs/README.md](docs/README.md): full umbrella engineering documentation index across `aries-open-suite`, `aries-open-driver`, `aries-open-runtime`, and `aries-open-compiler`.
+- [docs/architecture.md](docs/architecture.md): Mobilint ARIES (MLA100) hardware topology, clocks, LPDDR4X banks, SRAM tiers, and software stack architecture.
+- [docs/validation-and-results.md](docs/validation-and-results.md): P3 parity protocol, 17-probe micro-suite, hang recovery classes, and published `fw 1.2.8` vision/LLM/VLM results.
+- [docs/troubleshooting.md](docs/troubleshooting.md): cross-stack troubleshooting guide covering driver, runtime, compiler, and benchmark harness issues.
+- [docs/glossary.md](docs/glossary.md): ARIES hardware, `.mxq`/`.mxqpack`, ISA, quantization, and runtime terminology.
+- [bench/README.md](bench/README.md): reproducible single-request vision benchmark harness comparing open and official stacks on the same card.
 
 ## Related
 
