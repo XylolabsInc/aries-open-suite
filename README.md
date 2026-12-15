@@ -26,7 +26,7 @@ One Git repository tying together the three open-source Mobilint ARIES (MLA100) 
 | Path | Repository | Role | Language | License |
 | --- | --- | --- | --- | --- |
 | `driver/` | [aries-open-driver](https://github.com/XylolabsInc/aries-open-driver) | Linux PCIe kernel module (`aries_open.ko`), `/dev/aries*` ioctl ABI + `FAST_ABI v1`, `hwmon` telemetry, DKMS | C | GPL-2.0-only |
-| `runtime/` | [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime) | Pure-Rust `.mxq` v7/v8 runtime (`aries-rt` CLI, `libaries_open_rt` C ABI, in-process mock device) | Rust | MIT OR Apache-2.0 |
+| `runtime/` | [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime) | Pure-Rust `.mxq` v7/v8 runtime (`aries-rt` CLI, `libaries_open_rt` C ABI, in-process mock device) | Rust | Apache-2.0 |
 | `compiler/` | [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler) | ONNX-to-MXQ compiler (`mxcc`), 64-bit ARIES disassembler, INT8/INT4 quantizers, host simulator | Rust | Apache-2.0 |
 
 ## Quickstart
@@ -91,7 +91,7 @@ make update
 
 ## License
 
-The suite `Makefile`, scripts, and docs use [Apache-2.0](LICENSE) (see [NOTICE](NOTICE)). Each submodule keeps its own license: `driver/` is GPL-2.0-only, `runtime/` is MIT OR Apache-2.0, and `compiler/` is Apache-2.0.
+The suite `Makefile`, scripts, and docs use [Apache-2.0](LICENSE) (see [NOTICE](NOTICE)). Each submodule keeps its own license: `driver/` is GPL-2.0-only, `runtime/` is Apache-2.0, and `compiler/` is Apache-2.0.
 
 ## Trademarks
 
