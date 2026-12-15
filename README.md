@@ -84,6 +84,10 @@ To pull the latest `main` commits across all three submodules:
 make update
 ```
 
+## Benchmarks
+
+on the same card, with reproducible dataset subsets and recorded provenance.
+
 ## Related
 
 - [npu-benchmarks](https://github.com/XylolabsInc/npu-benchmarks): reproducible on-device NPU benchmark scripts and tables.

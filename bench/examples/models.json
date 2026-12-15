@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "models": [
+    {
+      "name": "my-classifier",
+      "task": "classification",
+      "dataset": "imagenet",
+      "input_size": "224x224",
+      "input_shape": [1, 224, 224, 3],
+      "output_elements": 1000,
+      "tensor_set": "my-classifier-rgb-224",
+      "preprocessing": "describe it here; verify for both artifacts",
+      "official": {
+        "path": "artifacts/my-classifier-official.mxq",
+        "source": "mobilint/<repo>",
+        "revision": "unknown",
+        "compiler_version": "unknown",
+        "compiler_git": "unknown",
+        "input_dtype": "uint8",
+        "input_shape": [224, 224, 3]
+      },
+      "ours": {
+        "path": "artifacts/my-classifier-ours.mxq",
+        "source": "mxcc local output",
+        "revision": "unknown",
+        "compiler_version": "unknown",
+        "compiler_git": "unknown"
+      }
+    }
+  ]
+}
