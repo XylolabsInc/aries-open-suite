@@ -1,0 +1,11 @@
+aries-open-suite
+Copyright (c) 2026 Jiyong Youn (Xylolabs Inc.)
+
+This repository bundles three Git submodules under separate licenses:
+
+- driver/   (XylolabsInc/aries-open-driver)   GPL-2.0-only
+- runtime/  (XylolabsInc/aries-open-runtime)  MIT OR Apache-2.0
+- compiler/ (XylolabsInc/aries-open-compiler) Apache-2.0
+
+Suite wrapper scripts, Makefile, and documentation are licensed under Apache-2.0.
+See each submodule's LICENSE and NOTICE files for full terms.
