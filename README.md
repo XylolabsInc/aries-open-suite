@@ -84,6 +84,11 @@ To pull the latest `main` commits across all three submodules:
 make update
 ```
 
+## Benchmarks
+
+The [vision benchmark](bench/README.md) compares the open and official stacks
+on the same card, with reproducible dataset subsets and recorded provenance.
+
 ## Related
 
 - [npu-benchmarks](https://github.com/XylolabsInc/npu-benchmarks): reproducible on-device NPU benchmark scripts and tables.

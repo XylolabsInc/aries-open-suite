@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "models": [
+    {
+      "name": "ResNet50.tv1_in1k",
+      "task": "classification",
+      "dataset": "imagenet",
+      "input_size": "224x224",
+      "input_shape": [1, 224, 224, 3],
+      "output_elements": 1000,
+      "tensor_set": "resnet50-rgb-224",
+      "preprocessing": "RGB; resize shorter edge 256; center crop 224; HWC values 0-255; verify for both artifacts",
+      "official": {
+        "path": "artifacts/resnet50-official.mxq",
+        "source": "mobilint/ResNet50.tv1_in1k",
+        "revision": "280f1ecf75ae93398b760f36c48b600d033eab73",
+        "sha256": "e76aa15e9c6f837849945276b67df14185055e6ab9a53af343c70a7879c946e1",
+        "compiler_version": "1.4.0",
+        "compiler_git": "unknown",
+        "input_dtype": "uint8",
+        "input_shape": [224, 224, 3]
+      },
+      "ours": {
+        "path": "artifacts/resnet50-ours.mxq",
+        "source": "mxcc local output",
+        "revision": "unknown",
+        "compiler_version": "unknown",
+        "compiler_git": "unknown"
+      }
+    }
+  ]
+}
