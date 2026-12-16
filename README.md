@@ -84,6 +84,14 @@ Pull the latest `main` across all three submodules:
 make update
 ```
 
+## Runtime comparison (`fw 1.2.8`)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/mla100-runtime-comparison-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/mla100-runtime-comparison-light.png">
+  <img alt="Mobilint MLA100 aries-open-runtime vs official qbruntime 1.6.0 comparison" src="assets/mla100-runtime-comparison-light.png" width="100%">
+</picture>
+
 ## Documentation
 
 - [docs/README.md](docs/README.md): umbrella docs index across `aries-open-suite`, `aries-open-driver`, `aries-open-runtime`, and `aries-open-compiler`.
