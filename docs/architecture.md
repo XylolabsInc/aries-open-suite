@@ -1,29 +1,29 @@
 # Mobilint ARIES (MLA100) Hardware and Software Architecture
 
-Architectural reference for the Mobilint MLA100 (ARIES) accelerator and the four-repository open software stack.
+Hardware specs and open software stack layout for Mobilint MLA100 (ARIES).
 
 ## Hardware Specifications (MLA100 PCIe Card)
 
-| Subsystem | Specification | Provenance |
-| --- | --- | --- |
-| Accelerator | Mobilint ARIES (`aries-rb`, PCI ID `0x209F:0x0000`) | Public Mobilint MLA100 User Guide v3.1; `aries-open-driver` `aries_open.h` |
-| Compute clusters & cores | 2 clusters: 8 local compute cores (`4` per cluster, `hw_id = 0..3`) + 2 global coordinator cores (`1` per cluster, `hw_id = 8`) | Public Mobilint ARIES docs (`https://docs.mobilint.com/aries/en/latest/`); `aries-open-driver` `aries_open.h` |
-| Peak compute | `80 TOPS` (INT8) | Public Mobilint MLA100 User Guide v3.1 |
-| Active clocks | `1,250 MHz` NPU, `1,000 MHz` NoC (clock-gated when zero active FDs/VMAs) | Public Mobilint MLA100 User Guide v3.1; live telemetry via `aries-open-driver` |
-| On-card memory | `16 GiB` LPDDR4X (`4 x 4 GiB` banks starting at `0x8_0000_0000`; architecture supports up to `32 GiB` across `8 x 4 GiB` banks) | Public Mobilint MLA100 User Guide v3.1; `aries-open-driver` `aries_mm.c` |
-| Memory bandwidth | `66.7` GB/s (LPDDR4X) | Public Mobilint MLA100 User Guide v3.1 |
-| Host interface | PCIe `4.0 x8` (`16 GT/s`), 4 PLDA scatter-gather DMA channels (`ch0/ch2` TX, `ch1/ch3` RX) | Public Mobilint MLA100 User Guide v3.1; `aries-open-driver` `aries_dma.c` |
-| On-card storage & I/O | `32 MB` SPI flash (on-card firmware, e.g., `1.2.5`, `1.2.8`), 1x UART | Public Mobilint MLA100 User Guide v3.1 |
-| Thermal design power | `25 W` TDP (active fan, PMIC rail telemetry via `hwmon`) | Public Mobilint MLA100 User Guide v3.1; `aries-open-driver` `aries_hwmon.c` |
+| Subsystem | Specification |
+| --- | --- |
+| Accelerator | Mobilint ARIES (`aries-rb`, PCI ID `0x209F:0x0000`) |
+| Compute clusters & cores | 2 clusters: 8 local compute cores (`4` per cluster, `hw_id = 0..3`) + 2 global coordinator cores (`1` per cluster, `hw_id = 8`) |
+| Peak compute | `80 TOPS` (INT8) |
+| Active clocks | `1,250 MHz` NPU, `1,000 MHz` NoC (clock-gated when zero active FDs/VMAs) |
+| On-card memory | `16 GiB` LPDDR4X (`4 x 4 GiB` banks starting at `0x8_0000_0000`; arch supports up to `32 GiB` across `8 x 4 GiB` banks) |
+| Memory bandwidth | `66.7` GB/s (LPDDR4X) |
+| Host interface | PCIe `4.0 x8` (`16 GT/s`), 4 PLDA scatter-gather DMA channels (`ch0/ch2` TX, `ch1/ch3` RX) |
+| On-card storage & I/O | `32 MB` SPI flash (on-card firmware, e.g., `1.2.5`, `1.2.8`), 1x UART |
+| Thermal design power | `25 W` TDP (active fan, PMIC rail telemetry via `hwmon`) |
 
 ## Memory Hierarchy and On-Chip SRAM Tiers
 
-ARIES separates host-visible PCIe BAR windows, per-core local SRAM banks, cluster L2 SRAM, and off-chip LPDDR4X (`source: aries-open-driver aries_open.h; public HF .mxq inspection; black-box silicon probing via mxcc micro-probes`):
+Host-visible PCIe BAR windows, per-core local SRAM banks, cluster L2 SRAM, and off-chip LPDDR4X:
 
 | Tier | Address Space | Capacity / Geometry | Access Path |
 | --- | --- | --- | --- |
 | Local core Activation SRAM | `0x0000_0000 .. 0x0050_0000` (`SRAM_ACT_0A..2B`) | 6 bank slots (`0A/1A/2A`, `0B/1B/2B`) for double-buffered activations and MAC outputs | Core DMA units `0` / `5`, MAC, VEC, SFU |
-| Local core IMEM | `0x0080_0000` (local), `0x0880_0000` (global); BAR4 `0x1_0080_0000` .. `0x1_1880_0000` | Stores `0xFF14` bootstrap and loaded `0xFF40` program (`0x0081_FFC0` completion doorbell) | Host DMA / BAR4 WC write; core `u=1` bootstrap DMA |
+| Local core IMEM | `0x0080_0000` (local), `0x0880_0000` (global); BAR4 `0x1_0080_0000` .. `0x1_1880_0000` | `0xFF14` bootstrap and loaded `0xFF40` program (`0x0081_FFC0` completion doorbell) | Host DMA / BAR4 WC write; core `u=1` bootstrap DMA |
 | Local core Param SRAM | `0x0090_0000` (`SRAM_PARAM_BASE`) | `64 KiB` active chunk (`128` OC-tiles x `512 B` of `0xFF44` post-MAC stripes) | Core `u=1` DMA from DDR |
 | Local core LUT SRAM | `0x00A0_0000` (`SRAM_LUT_BASE`) | `0xFF48` 256-entry activation lookup tables and depthwise parameter records | Core `u=1` DMA from DDR |
 | Local core Weight SRAM | `0x00B0_0000` (`B0`), `0x00B2_0000` (`B1`) | Double-buffered `128 KiB` stride ping-pong banks (`<= 32` K-tiles = `64 KiB` W4 / `128 KiB` INT8 per super-chunk) | Core `u=1` DMA from DDR -> systolic `64 x 64` MAC array |
@@ -76,7 +76,7 @@ ARIES separates host-visible PCIe BAR windows, per-core local SRAM banks, cluste
 
 - Driver memory map, DMA safety, and device ABI: [aries-open-driver/docs/README.md](https://github.com/XylolabsInc/aries-open-driver/blob/main/docs/README.md)
 - Runtime core modes, `ImemTracker`, tensor I/O, and LLM/VLM/ASR: [aries-open-runtime/docs/README.md](https://github.com/XylolabsInc/aries-open-runtime/blob/main/docs/README.md)
-- Container format, 64-bit ISA reference, quantization, and compiler validation: [aries-open-compiler/docs/README.md](https://github.com/XylolabsInc/aries-open-compiler/blob/main/docs/README.md)
+- Container format, 64-bit ISA, quantization, and compiler validation: [aries-open-compiler/docs/README.md](https://github.com/XylolabsInc/aries-open-compiler/blob/main/docs/README.md)
 
 ## Trademarks
 

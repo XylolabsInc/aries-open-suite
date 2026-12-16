@@ -19,7 +19,7 @@
   <img alt="MXQ v7 / v8" src="https://img.shields.io/badge/MXQ-v7%20%2F%20v8-41B9B9">
 </p>
 
-One Git repository tying together the three open-source Mobilint ARIES (MLA100) components as Git submodules: the Linux PCIe kernel module, the Rust inference runtime, and the ONNX-to-MXQ compiler. None of them depend on vendor user-space libraries or compiler binaries.
+Umbrella repository bundling the three open-source Mobilint ARIES (MLA100) components as Git submodules: Linux PCIe kernel module, Rust inference runtime, and ONNX-to-MXQ compiler, with zero vendor user-space libraries or compiler binaries.
 
 ## Submodules
 
@@ -31,33 +31,33 @@ One Git repository tying together the three open-source Mobilint ARIES (MLA100) 
 
 ## Quickstart
 
-Clone with all submodules:
+Clone with submodules:
 
 ```sh
 git clone --recurse-submodules https://github.com/XylolabsInc/aries-open-suite.git
 cd aries-open-suite
 ```
 
-If you cloned without `--recurse-submodules`, pull them in with:
+Or initialize submodules after a plain clone:
 
 ```sh
 make init
 ```
 
-Build the Rust runtime and compiler (requires Rust 1.98+):
+Build the Rust runtime and compiler (Rust 1.98+):
 
 ```sh
 make build
 make test
 ```
 
-Install the Linux PCIe kernel driver via DKMS (Linux 5.15 through 7.0 with kernel headers installed):
+Install the Linux PCIe kernel driver via DKMS (Linux 5.15 through 7.0 with kernel headers):
 
 ```sh
 make install-driver
 ```
 
-Or build the kernel module in place without installing:
+Or build the module in place without installing:
 
 ```sh
 make build-driver
@@ -78,7 +78,7 @@ make build-driver
 ./runtime/target/release/aries-rt bench model.mxq --mode multi --iters 50 --workers 4
 ```
 
-To pull the latest `main` commits across all three submodules:
+Pull the latest `main` across all three submodules:
 
 ```sh
 make update
@@ -86,11 +86,11 @@ make update
 
 ## Documentation
 
-- [docs/README.md](docs/README.md): full umbrella engineering documentation index across `aries-open-suite`, `aries-open-driver`, `aries-open-runtime`, and `aries-open-compiler`.
-- [docs/architecture.md](docs/architecture.md): Mobilint ARIES (MLA100) hardware topology, clocks, LPDDR4X banks, SRAM tiers, and software stack architecture.
+- [docs/README.md](docs/README.md): umbrella docs index across `aries-open-suite`, `aries-open-driver`, `aries-open-runtime`, and `aries-open-compiler`.
+- [docs/architecture.md](docs/architecture.md): MLA100 hardware topology, clocks, LPDDR4X banks, SRAM tiers, and stack layout.
 - [docs/validation-and-results.md](docs/validation-and-results.md): P3 parity protocol, 17-probe micro-suite, hang recovery classes, and published `fw 1.2.8` vision/LLM/VLM results.
-- [docs/troubleshooting.md](docs/troubleshooting.md): cross-stack troubleshooting guide covering driver, runtime, compiler, and benchmark harness issues.
-- [docs/glossary.md](docs/glossary.md): ARIES hardware, `.mxq`/`.mxqpack`, ISA, quantization, and runtime terminology.
+- [docs/troubleshooting.md](docs/troubleshooting.md): cross-stack troubleshooting across driver, runtime, compiler, and `bench/`.
+- [docs/glossary.md](docs/glossary.md): ARIES hardware, `.mxq`/`.mxqpack`, ISA, quantization, and runtime glossary.
 - [bench/README.md](bench/README.md): reproducible single-request vision benchmark harness comparing open and official stacks on the same card.
 
 ## Related
@@ -100,7 +100,9 @@ make update
 
 ## License
 
-The suite `Makefile`, scripts, and docs use [Apache-2.0](LICENSE) (see [NOTICE](NOTICE)). Each submodule keeps its own license: `driver/` is GPL-2.0-only, `runtime/` is Apache-2.0, and `compiler/` is Apache-2.0.
+Suite `Makefile`, scripts, and docs use [Apache-2.0](LICENSE) (see [NOTICE](NOTICE)). Submodules keep their own licenses: `driver/` is GPL-2.0-only, `runtime/` is Apache-2.0, and `compiler/` is Apache-2.0.
+
+Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 
 ## Trademarks
 

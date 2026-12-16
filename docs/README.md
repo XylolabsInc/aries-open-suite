@@ -1,6 +1,6 @@
 # ARIES Open-Stack Engineering Documentation Index
 
-Umbrella documentation index spanning all four public Mobilint ARIES (MLA100) repositories: `aries-open-suite`, `aries-open-driver`, `aries-open-runtime`, and `aries-open-compiler`.
+Umbrella docs index across all four Mobilint ARIES (MLA100) repos: `aries-open-suite`, `aries-open-driver`, `aries-open-runtime`, and `aries-open-compiler`.
 
 ## Topic Map Across All Four Repositories
 
@@ -20,25 +20,16 @@ Umbrella documentation index spanning all four public Mobilint ARIES (MLA100) re
 | `.mxq` v7/v8 container & `.mxqpack` (`MXQP` v1) spec | [container-format.md](https://github.com/XylolabsInc/aries-open-compiler/blob/main/docs/container-format.md) | `aries-open-compiler` |
 | 64-bit ARIES ISA (decoded reference & open unknowns) | [isa.md](https://github.com/XylolabsInc/aries-open-compiler/blob/main/docs/isa.md) | `aries-open-compiler` |
 | Quantization (INT8/INT4, SmoothQuant, GPTQ, gaps) | [quantization.md](https://github.com/XylolabsInc/aries-open-compiler/blob/main/docs/quantization.md) | `aries-open-compiler` |
-| Clean-room LLM (`skt/A.X-3.1-Light`) & 17-probe suite | [llm-and-validation.md](https://github.com/XylolabsInc/aries-open-compiler/blob/main/docs/llm-and-validation.md) | `aries-open-compiler` |
+| `mxcc` LLM (`skt/A.X-3.1-Light`) & 17-probe suite | [llm-and-validation.md](https://github.com/XylolabsInc/aries-open-compiler/blob/main/docs/llm-and-validation.md) | `aries-open-compiler` |
 
-## Repository Indices, Licenses, and Provenance Boundaries
+## Repositories and Licenses
 
-| Repository | License | Provenance | Index |
+| Repository | License | Role | Index |
 | --- | --- | --- | --- |
-| `aries-open-driver` | `GPL-2.0-only` | Derived from Mobilint's public `aries-driver 1.15` Linux kernel module package (`GPL-2.0-only`) plus Xylolabs hardening, `FAST_ABI v1`, IOMMU/DMA safety, and Linux 5.15 to 7.0 compatibility changes | [Driver docs](https://github.com/XylolabsInc/aries-open-driver/blob/main/docs/README.md) · [ORIGINS.md](https://github.com/XylolabsInc/aries-open-driver/blob/main/ORIGINS.md) |
-| `aries-open-runtime` | `Apache-2.0` | Original pure-Rust implementation; `aries-ioctl` implements the `/dev/aries*` ioctl ABI defined by public `mobilint-aries-driver` 1.15 plus `FAST_ABI v1` | [Runtime docs](https://github.com/XylolabsInc/aries-open-runtime/blob/main/docs/README.md) · [ORIGINS.md](https://github.com/XylolabsInc/aries-open-runtime/blob/main/ORIGINS.md) |
-| `aries-open-compiler` | `Apache-2.0` | Original pure-Rust implementation derived from public Hugging Face `.mxq`/`.onnx` artifacts, public GitHub repos, academic quantization papers, and black-box silicon micro-probes | [Compiler docs](https://github.com/XylolabsInc/aries-open-compiler/blob/main/docs/README.md) · [ORIGINS.md](https://github.com/XylolabsInc/aries-open-compiler/blob/main/ORIGINS.md) |
-| `aries-open-suite` | `Apache-2.0` | Umbrella workspace (`Makefile`, vision benchmark harness, and engineering docs); each submodule keeps its own license | [README.md](../README.md) |
-
-## Provenance Attribution Convention
-
-Every non-obvious technical fact across these four documentation trees carries an explicit provenance tag identifying how it is known:
-
-- `public Mobilint docs`: published non-NDA user guides (`Mobilint MLA100 User Guide v3.1`) and online manuals (`https://docs.mobilint.com/`).
-- `public HF .mxq inspection`: byte-level inspection of anonymously downloaded public `mobilint/*` Hugging Face `.mxq`, `.onnx`, `.safetensors`, and manifest artifacts.
-- `black-box silicon probing`: empirical measurements and bit-exact micro-probe runs against physical MLA100 hardware through `aries-open-driver`.
-- `repository source code`: direct implementation facts in `aries-open-{driver,runtime,compiler,suite}` and published benchmark tables in `XylolabsInc/npu-benchmarks`.
+| `aries-open-driver` | `GPL-2.0-only` | Linux PCIe kernel module (`aries_open.ko`), `FAST_ABI v1`, IOMMU/DMA safety, `hwmon` telemetry, Linux 5.15 to 7.0 support | [Driver docs](https://github.com/XylolabsInc/aries-open-driver/blob/main/docs/README.md) |
+| `aries-open-runtime` | `Apache-2.0` | Pure-Rust `.mxq` v7/v8 and `.mxqpack` runtime (`aries-rt` CLI, `libaries_open_rt` C ABI, mock device) | [Runtime docs](https://github.com/XylolabsInc/aries-open-runtime/blob/main/docs/README.md) |
+| `aries-open-compiler` | `Apache-2.0` | Rust ONNX-to-MXQ compiler (`mxcc`), 64-bit ARIES ISA codec, INT8/INT4 quantizers, host simulator | [Compiler docs](https://github.com/XylolabsInc/aries-open-compiler/blob/main/docs/README.md) |
+| `aries-open-suite` | `Apache-2.0` | Umbrella workspace (`Makefile`, vision benchmark harness, docs); submodules keep their own licenses | [README.md](../README.md) |
 
 ## Trademarks
 

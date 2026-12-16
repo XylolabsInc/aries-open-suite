@@ -1,10 +1,10 @@
 # Validation Protocols and Published Results
 
-Validation methodology, hang recovery classes, standard benchmark host conditions, and published MLA100 measurements reproduced from `XylolabsInc/npu-benchmarks` (`docs/mobilint-mla100.md`, `data/mobilint-mla100.csv`).
+Validation protocols, hang recovery classes, standard x86 host conditions, and published MLA100 results from `XylolabsInc/npu-benchmarks` (`docs/mobilint-mla100.md`, `data/mobilint-mla100.csv`).
 
 ## Benchmark Host and Accelerator Conditions
 
-All published silicon measurements below share the following x86 host and card setup (`source: XylolabsInc/npu-benchmarks docs/mobilint-mla100.md`):
+All published silicon measurements share this x86 host and card configuration:
 
 | Component | Configuration |
 | --- | --- |
@@ -14,8 +14,8 @@ All published silicon measurements below share the following x86 host and card s
 | Storage | `2 TB NVMe SSD (PCIe 5.0 x4, 32 GT/s)` |
 | OS / Kernel | `Ubuntu 26.04.1 LTS (Linux 7.0.0-48-generic)` |
 | IOMMU | Singleton IOMMU group in strict `DMA` mode |
-| Accelerator & PCIe link | Mobilint MLA100 (`ARIES`, 2 clusters / 8 local + 2 global cores, 16 GiB LPDDR4X across 4 x 4 GiB banks, `1,250 MHz` NPU / `1,000 MHz` NoC active clocks), `PCIe 4.0 x8 (16 GT/s)` |
-| Firmware | `1.2.8` (driver ABI and telemetry support `fw 1.2.4+`, including `1.2.5` and `1.2.8`; `npu-benchmarks` tracks the current `fw 1.2.8` firmware, so only published `fw 1.2.8` rows are tabulated here) |
+| Accelerator & PCIe link | `Mobilint MLA100 (16 GB, PCIe 4.0 x8, 16 GT/s)` (`ARIES`, 2 clusters / 8 local + 2 global cores, 16 GiB LPDDR4X across 4 x 4 GiB banks, `1,250 MHz` NPU / `1,000 MHz` NoC active clocks) |
+| Firmware | `1.2.8` (driver ABI and telemetry support `fw 1.2.4+`, including `1.2.5` and `1.2.8`; only published `fw 1.2.8` rows are listed below) |
 | Open stack revisions | `aries-open-driver 1.15.0` (`a1bfa28`), `aries-open-runtime` (`215992d` / `a02fa81` / `b02fc84`), `aries-open-compiler` (`b92a448`) |
 | Official comparison stack | Public `qbruntime 1.6.0` on the same physical card and firmware `1.2.8` |
 
@@ -23,33 +23,33 @@ All published silicon measurements below share the following x86 host and card s
 
 ### P3 Vision Parity and Throughput Protocol
 
-The P3 comparison protocol compares `aries-open-runtime` on `aries-open-driver` against official `qbruntime 1.6.0` on the same MLA100 card and same public `.mxq` files under quiet-host conditions (`source: aries-open-suite bench/README.md; XylolabsInc/npu-benchmarks docs/mobilint-mla100.md`):
+Compares `aries-open-runtime` + `aries-open-driver` against official `qbruntime 1.6.0` on the same MLA100 card and same `.mxq` files under quiet-host conditions:
 
-1. **Bit-exact numerical parity**: Run identical preprocessed `224 x 224` ImageNet validation images (`200/200` subset in the published parity table; `bench/` also supports a deterministic 5,000-image ImageNet subset and 500-image COCO subset) through both stacks across all four core modes (`single`, `multi`, `global4`, `global8`). Acceptance requires `200/200` exact agreement (`max_abs_diff = 0.0`) and identical Top-1 accuracy.
-2. **Latency and throughput**: Measure both 1-in-flight synchronous C ABI median latency (`bench/` via `libaries_open_rt`) and multi-worker aggregate throughput (`aries-rt bench` vs `qbruntime 1.6.0`), recording card power from `hwmon` outside the timed inference loop.
-3. **Provenance enforcement**: `bench report` refuses ratios if PCI BDF, dataset identity, prepared-tensor SHA-256, contract hash, batch size, in-flight count, warm-up, or iteration count differ between CSVs.
+1. Bit-exact numerical parity: run identical preprocessed `224 x 224` ImageNet validation images (`200/200` subset in the published table; `bench/` also supports 5,000 ImageNet / 500 COCO) across `single`, `multi`, `global4`, and `global8`. Acceptance requires `200/200` exact agreement (`max_abs_diff = 0.0`) and identical Top-1.
+2. Latency and throughput: measure 1-in-flight synchronous C ABI median latency (`bench/` via `libaries_open_rt`) and multi-worker aggregate throughput (`aries-rt bench` vs `qbruntime 1.6.0`), sampling `hwmon` power outside the timed loop.
+3. Contract enforcement: `bench report` refuses ratios if PCI BDF, dataset identity, prepared-tensor SHA-256, contract hash, batch size, in-flight count, warm-up, or iteration count differ.
 
 ### 17-Probe Compiler Micro-Suite
 
-`mxcc probe-suite` generates 17 minimal `.mxq` containers progressing from `00_pure_halt` through DMA loopback (`01a..01d`), 64x64 INT8/W4 GEMM (`02a..04`), 256x256 multi-tile/loop GEMM (`05..07`), and full `skt/A.X-3.1-Light` projection shapes up to `10880 x 4096` and `4096 x 10880` (`08..11`) (`source: aries-open-compiler crates/mxcc-target/src/probes.rs; XylolabsInc/npu-benchmarks docs/mobilint-mla100.md`):
+`mxcc probe-suite` emits 17 minimal `.mxq` fixtures from `00_pure_halt` through DMA loopback (`01a..01d`), 64x64 INT8/W4 GEMM (`02a..04`), 256x256 multi-tile/loop GEMM (`05..07`), and full `skt/A.X-3.1-Light` shapes up to `10880 x 4096` and `4096 x 10880` (`08..11`):
 
 - All 17 micro-probes passed bit-exact against host simulation on `fw 1.2.8` (`max_err = 0`, `cos = 1.000000`, `77.01 ms` total).
-- All 14 real Layer-0 `skt/A.X-3.1-Light` weight projections (`q/k/v/o/gate/up/down` in W4A8 and W8A8) passed bit-exact against host simulation (`40.03 ms` W4A8, `73.17 ms` W8A8).
+- All 14 real Layer-0 `skt/A.X-3.1-Light` projections (`q/k/v/o/gate/up/down` in W4A8 and W8A8) passed bit-exact against host simulation (`40.03 ms` W4A8, `73.17 ms` W8A8).
 
 ### Hang Classes and Recovery (`core_st` and PCI SBR)
 
 | Hang Class | Signature | Recovery Path |
 | --- | --- | --- |
 | Missed completion IRQ | `NPU_DONE_TOGGLE` bit already flipped before `WAIT_DONE` timeout | `aries_core_wait_done()` recovers automatically via toggle poll |
-| Soft core stall | Core stops responding during a single run (`core_st` clears after soft reset) | `ARIES_IOC_UNLOCK_CORES` / FD close issues `STOP` (`0x02`), samples `CORE_DBG_DEP[0..11]` across `20 ms`, clears `CLUSTER_IRQ`, and pulses soft-reset (`0x08 -> 0x00`) |
-| Hard core wedging | `core_st` remains stuck across driver unload and reload | Unload `aries_open` and trigger PCI function reset or dedicated-bridge Secondary Bus Reset (`SBR`) (`source: aries-open-driver docs/troubleshooting.md`) |
-| DMA quarantine (`dma_dead`) | Channel fails `dma_chan_stop()`, disabling bus mastering | Unbind/reload to run `pci_reset_function_locked()`; if post-quarantine reset fails, perform a cold power cycle |
+| Soft core stall | Core stops responding in one run (`core_st` clears after soft reset) | `ARIES_IOC_UNLOCK_CORES` / FD close writes `STOP` (`0x02`), samples `CORE_DBG_DEP[0..11]` across `20 ms`, clears `CLUSTER_IRQ`, pulses soft-reset (`0x08 -> 0x00`) |
+| Hard core wedging | `core_st` stays stuck across driver unload/reload | Unload `aries_open` and run PCI function reset or dedicated-bridge Secondary Bus Reset (`SBR`) (see `aries-open-driver/docs/troubleshooting.md`) |
+| DMA quarantine (`dma_dead`) | Channel fails `dma_chan_stop()`, disabling bus mastering | Unbind/reload for `pci_reset_function_locked()`; if post-quarantine reset fails, cold power-cycle |
 
 ## Published Results (`fw 1.2.8`)
 
 ### Vision Classification Parity and Throughput (Open vs `qbruntime 1.6.0`)
 
-224x224 INT8 public ImageNet `.mxq` models on `fw 1.2.8`. Every model and core mode matched `200/200` ImageNet images with `max_abs_diff = 0.0` and identical Top-1 accuracy (`source: XylolabsInc/npu-benchmarks data/mobilint-mla100.csv`).
+224x224 INT8 ImageNet `.mxq` models on `fw 1.2.8`. Every model and core mode matched `200/200` images with `max_abs_diff = 0.0` and identical Top-1.
 
 | Model | Mode | Open FPS (`aries-rt bench`) | Official FPS (`qbruntime 1.6.0`) | 1-in-flight C ABI (ms) | 200-image parity | Card power (W, official `fw 1.2.8`) |
 | --- | --- | ---: | ---: | ---: | --- | ---: |
@@ -72,7 +72,7 @@ The P3 comparison protocol compares `aries-open-runtime` on `aries-open-driver` 
 
 ### Pure-Rust LLMs and E2E VLM (`aries-open-runtime` on Public `mobilint/*` MXQv8 Bundles)
 
-Batch-1 greedy runs on `aries-open-driver@a1bfa28`, `fw 1.2.8`, IOMMU `DMA`, with zero vendor runtime libraries (`source: XylolabsInc/npu-benchmarks data/mobilint-mla100.csv`).
+Batch-1 greedy runs on `aries-open-driver@a1bfa28`, `fw 1.2.8`, IOMMU `DMA`, zero vendor runtime libraries.
 
 | Model | Mode | Resident DDR (MiB) | Vision / Prefill (ms) | TTFT (ms) | Decode (tokens/s) | Notes |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
@@ -85,9 +85,9 @@ Batch-1 greedy runs on `aries-open-driver@a1bfa28`, `fw 1.2.8`, IOMMU `DMA`, wit
 | `mobilint/Llama-3.1-8B-Instruct-aries-rb` | `global8` | 7,550.8 | 87.24 | 87.34 | 13.94 | 6 in / 24 out EN; spans DDR Banks 0 and 1 |
 | `mobilint/Qwen3-VL-2B-Instruct` (E2E VLM) | `global8` | - | 132.87 / 216.22 | 354.68 | 21.68 | 234 merged vision tokens + 3 DeepStack streams + 3-D M-RoPE, 24 out |
 
-### Clean-Room Compiled LLM (`skt/A.X-3.1-Light`, `aries-open-compiler`)
+### `mxcc`-Compiled LLM (`skt/A.X-3.1-Light`, `aries-open-compiler`)
 
-Full 32-layer `skt/A.X-3.1-Light` (7.26B, MHA 32/32) compiled from Hugging Face weights by `mxcc` (`b92a448`) into 225 resident subgraphs spanning all 4 DDR banks and executed on `/dev/aries0` (`aries-open-driver@a1bfa28`, `fw 1.2.8`, batch 1, greedy, MTP off) (`source: XylolabsInc/npu-benchmarks data/mobilint-mla100.csv`).
+Full 32-layer `skt/A.X-3.1-Light` (7.26B, MHA 32/32) compiled from HF weights by `mxcc` (`b92a448`) into 225 resident subgraphs spanning all 4 DDR banks on `/dev/aries0` (`aries-open-driver@a1bfa28`, `fw 1.2.8`, batch 1, greedy, MTP off).
 
 | Quantization arm | Prompt | Resident DDR (MiB) | Load (s) | Decode (tokens/s) | Total / NPU / Host (ms/tok) | Bit-exact / Output check |
 | --- | --- | ---: | ---: | ---: | --- | --- |
