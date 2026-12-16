@@ -11,7 +11,7 @@ Terms used across `aries-open-suite`, `aries-open-driver`, `aries-open-runtime`,
 | `BR_6b` | Conditional branch loop (`0x6B` `BLT`) in `mxcc` `compile_aries_gemm` iterating OC-tiles and K-chunks while keeping IMEM under `6 KiB`. |
 | `@CAD` | `.mxq` cache descriptor section declaring on-card DDR KV-cache buffers (two per layer on inspected LLMs). |
 | `CQ` | Command-queue core trigger (`ARIES_IOC_POST_INFER_CQ`): writes `0x80` to `CORE_CONTROL`, then `0x88, 0xC1, value, 0x00` to `CORE_CMD_IN`. |
-| `core_st` | Per-core status register (`0x0103_00000 + cl*0x1000 + hc*0x100`) logged by `aries-open-driver` on `WAIT_DONE` timeouts. |
+| `core_st` | Per-core status register (`0x0_1030_0000 + cl*0x1000 + hc*0x100`) logged by `aries-open-driver` on `WAIT_DONE` timeouts. |
 | `@CRE` | `.mxq` core-slot capability section listing supported `(core_id, cluster_id, mode_mask)` combinations. |
 | `FAST_ABI v1` | Private ioctl extensions (`0x80..0x82`) in `aries-open-driver`: `FAST_INFO`, `DMA_POLL`, `SUBMIT_BATCH`. |
 | `@GCX` | MXQv8-only 20-byte Graph Context Extension between `@MMA` and `@BDY`. |
@@ -23,10 +23,10 @@ Terms used across `aries-open-suite`, `aries-open-driver`, `aries-open-runtime`,
 | `@INB` / `@IVG` | MXQv8 inline-relocated instruction variants (`@INB`) and ordered `(S, P)` predicate dispatch table (`@IVG`) for prefill/decode splitting. |
 | `IOMMU DMA` | Strict IOMMU group translation (`/sys/kernel/iommu_groups/<N>/type == DMA`) faulting stray bus-master DMA. |
 | `@IPT` / `@OPT` | `.mxq` input/output tensor descriptors (`dtype_code`, `tensor_flags`, shapes, dynamic axes, scales, zero-points, optional scatter-gather map). |
-| `MAC_EXEC` | 64-bit ARIES systolic MAC op (`0x10..0x13`) packing 10 5-bit reg indices (`r0..r31`) and 8-bit flags; `regs[6]` bit 14 (`0x4000`) selects W4xA8. |
+| `MAC_EXEC` | 64-bit ARIES MAC op (`0x10..0x13`) operating on `64 x 64` weight tiles, packing 10 5-bit reg indices (`r0..r31`) and 8-bit flags; `regs[6]` bit 14 (`0x4000`) selects W4xA8. |
 | `MLA100` | Mobilint PCIe `4.0 x8` single-ARIES card (`16 GiB` LPDDR4X, `80 TOPS` INT8, `25 W` TDP). |
 | `@MMA` | `.mxq` Model Metadata Archive holding big-endian MsgPack (`info`, `provenance`, `sg1`, optional `xylo_ext`). |
-| `Multi` / `Single` | Core modes locking 1 cluster (`multi`) or 1 local core (`single`, up to 8 concurrent replicas). |
+| `Multi` / `Single` | Core modes locking 1 cluster for batch-4 per cluster (`multi`, coordinated by the cluster global core) or 1 local core (`single`, up to 8 concurrent replicas). |
 | `.mxq` (v7 / v8) | Plain, little-endian ARIES compiled model binary with `0x7856_3412` sentinels and wrapping 32-bit byte-sum checksums. |
 | `.mxqpack` (`MXQP` v1) | Open 4 KiB-aligned single-file archive for `.mxq` subgraphs, host tensors, tokenizers, `xylo_ext`, `<= 64 MiB` `StreamChunkTable`, and MoE `ExpertTable` with CRC-32/SHA-256. |
 | `OC_pair_B32` | W4xA8 `0xFF4C` layout packing adjacent OCs `(2*c, 2*c+1)` into low/high signed `i4` nibbles (32 B per IC lane). |

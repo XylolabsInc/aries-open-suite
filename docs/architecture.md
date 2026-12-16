@@ -9,26 +9,26 @@ Hardware specs and open software stack layout for Mobilint MLA100 (ARIES).
 | Accelerator | Mobilint ARIES (`aries-rb`, PCI ID `0x209F:0x0000`) |
 | Compute clusters & cores | 2 clusters: 8 local compute cores (`4` per cluster, `hw_id = 0..3`) + 2 global coordinator cores (`1` per cluster, `hw_id = 8`) |
 | Peak compute | `80 TOPS` (INT8) |
-| Active clocks | `1,250 MHz` NPU, `1,000 MHz` NoC (clock-gated when zero active FDs/VMAs) |
-| On-card memory | `16 GiB` LPDDR4X (`4 x 4 GiB` banks starting at `0x8_0000_0000`; arch supports up to `32 GiB` across `8 x 4 GiB` banks) |
+| Active clocks (register reading) | `1,250 MHz` NPU, `1,000 MHz` NoC read live from `CLOCK_NPU`/`CLOCK_NOC` registers while active, not a published card spec (clock-gated when zero active FDs/VMAs) |
+| On-card memory | `16 GiB` LPDDR4X (`4 x 4 GiB` banks starting at `0x8_0000_0000`; driver allocator allows up to `32 GiB` across `8 x 4 GiB` banks, while `aries-open-runtime` caps at 4 banks / `16 GiB`, so 32 GiB cards are not supported end to end) |
 | Memory bandwidth | `66.7` GB/s (LPDDR4X) |
 | Host interface | PCIe `4.0 x8` (`16 GT/s`), 4 PLDA scatter-gather DMA channels (`ch0/ch2` TX, `ch1/ch3` RX) |
-| On-card storage & I/O | `32 MB` SPI flash (on-card firmware, e.g., `1.2.5`, `1.2.8`), 1x UART |
+| On-card firmware | Reported via `FW_VERSION` / `FW_CRC` registers (e.g., `1.2.5`, `1.2.8`) |
 | Thermal design power | `25 W` TDP (active fan, PMIC rail telemetry via `hwmon`) |
 
 ## Memory Hierarchy and On-Chip SRAM Tiers
 
 Host-visible PCIe BAR windows, per-core local SRAM banks, cluster L2 SRAM, and off-chip LPDDR4X:
 
-| Tier | Address Space | Capacity / Geometry | Access Path |
+| Tier | Address Space | Window / Compiler Chunking | Access Path |
 | --- | --- | --- | --- |
-| Local core Activation SRAM | `0x0000_0000 .. 0x0050_0000` (`SRAM_ACT_0A..2B`) | 6 bank slots (`0A/1A/2A`, `0B/1B/2B`) for double-buffered activations and MAC outputs | Core DMA units `0` / `5`, MAC, VEC, SFU |
+| Local core Activation SRAM | `0x0000_0000 .. 0x005F_FFFF` (`SRAM_ACT_0A..2B`, slot `2B` starts at `0x0050_0000`) | 6 bank slots (`0A/1A/2A`, `0B/1B/2B`) at `1 MiB` spacing for double-buffered activations and MAC outputs | Core DMA units `0` / `5`, MAC, VEC, SFU |
 | Local core IMEM | `0x0080_0000` (local), `0x0880_0000` (global); BAR4 `0x1_0080_0000` .. `0x1_1880_0000` | `0xFF14` bootstrap and loaded `0xFF40` program (`0x0081_FFC0` completion doorbell) | Host DMA / BAR4 WC write; core `u=1` bootstrap DMA |
-| Local core Param SRAM | `0x0090_0000` (`SRAM_PARAM_BASE`) | `64 KiB` active chunk (`128` OC-tiles x `512 B` of `0xFF44` post-MAC stripes) | Core `u=1` DMA from DDR |
+| Local core Param SRAM | `0x0090_0000` (`SRAM_PARAM_BASE`) | Compiler chunk size: up to `64 KiB` (`128` OC-tiles x `512 B` of `0xFF44` post-MAC stripes); hardware SRAM capacity is not published | Core `u=1` DMA from DDR |
 | Local core LUT SRAM | `0x00A0_0000` (`SRAM_LUT_BASE`) | `0xFF48` 256-entry activation lookup tables and depthwise parameter records | Core `u=1` DMA from DDR |
-| Local core Weight SRAM | `0x00B0_0000` (`B0`), `0x00B2_0000` (`B1`) | Double-buffered `128 KiB` stride ping-pong banks (`<= 32` K-tiles = `64 KiB` W4 / `128 KiB` INT8 per super-chunk) | Core `u=1` DMA from DDR -> systolic `64 x 64` MAC array |
+| Local core Weight SRAM | `0x00B0_0000` (`B0`), `0x00B2_0000` (`B1`) | `128 KiB` address spacing; compiler chunks up to `32` K-tiles (`64 KiB` W4 / `128 KiB` INT8) ping-ponged across `B0`/`B1` (hardware SRAM capacity is not published) | Core `u=1` DMA from DDR -> `64 x 64` weight tiles feeding MAC engines 0/1 (array geometry inferred from `64 x 64` tiles and `80 TOPS`) |
 | Per-core RMI SRAM | BAR4 `0x1_00C0_0000` .. `0x1_18C0_0000` | Dynamic runtime parameter registers (`in_delta`, `out_delta`, `seq_len`, `cache_end`) | Host BAR4 WC write / `reg_write32` |
-| Cluster L2 SRAM | `0x1_0900_0000 .. 0x1_0A00_0000` (cl0), `0x1_1900_0000 .. 0x1_1A00_0000` (cl1) | `16 MiB` address window per cluster | On-chip only (host DMA rejected with `-EINVAL`) |
+| Cluster L2 SRAM | `0x1_0900_0000 .. 0x1_0A00_0000` (cl0), `0x1_1900_0000 .. 0x1_1A00_0000` (cl1) | `16 MiB` address window per cluster | Host DMA rejected with `-EINVAL`; 4-byte BAR read/write (`aries_pci_bar_rw`) and BAR4 `mmap` still reach it |
 | On-card LPDDR4X | `0x8_0000_0000 .. 0xB_FFFF_FFFF` (16 GiB MLA100) | `4 x 4 GiB` banks holding `.mxq` weights, params, instruction streams, I/O tensors, and `@CAD` KV caches | Host PLDA SG-DMA (`<= 64 MiB` runtime chunks) and core `u=0/1/5` DMA |
 
 ## Open Software Stack Architecture
