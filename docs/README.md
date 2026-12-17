@@ -9,7 +9,7 @@ Umbrella docs index across all four Mobilint ARIES (MLA100) repos: `aries-open-s
 | Hardware & software architecture | [architecture.md](architecture.md) | `aries-open-suite` |
 | ARIES chip, address map, execution model, and measured limits | [hardware-architecture.md](hardware-architecture.md) | `aries-open-suite` |
 | Validation protocols & published results | [validation-and-results.md](validation-and-results.md) | `aries-open-suite` |
-| Reproducible vision benchmark harness | [../bench/README.md](../bench/README.md) | `aries-open-suite` |
+| Reproducible vision benchmark harness | [../bench/README.md](../bench/README.md), [vision-benchmark.md](vision-benchmark.md) | `aries-open-suite` |
 | Stack-wide troubleshooting | [troubleshooting.md](troubleshooting.md) | `aries-open-suite` |
 | Technical glossary | [glossary.md](glossary.md) | `aries-open-suite` |
 | Memory map, DDR banks, and DMA | [memory-map-and-dma.md](https://github.com/XylolabsInc/aries-open-driver/blob/main/docs/memory-map-and-dma.md) | `aries-open-driver` |
