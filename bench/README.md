@@ -3,13 +3,13 @@
 
 # MLA100 vision benchmark
 
-Compares `aries-open-runtime` (`libaries_open_rt`) against official `qbruntime` on the same MLA100 card at batch 1 with one synchronous request in flight. Each run writes a single CSV recording latency, FPS (`1000 / median_ms`), ImageNet top-1/top-5 or COCO bbox mAP, `hwmon` temperature/power medians, and artifact hashes.
+Compares `aries-open-runtime` (`libaries_open_rt`) against official `qbruntime` on the same MLA100 card at batch 1 with one synchronous request in flight. Each run writes a CSV with latency, FPS (`1000 / median_ms`), ImageNet top-1/top-5 or COCO bbox mAP, `hwmon` temperature/power medians, and artifact hashes.
 
 Full manifest schema, preprocessing/postprocessing contracts, metric rules, and multi-mode/COCO commands live in [docs/vision-benchmark.md](../docs/vision-benchmark.md).
 
 ## Quick start (`single` mode)
 
-Initialize suite submodules first. The open path uses Python stdlib only; official runs require `qbruntime` and NumPy. Copy `bench/examples/models.json` and point it at your prepared `.f32` tensors and MXQ files.
+Initialize suite submodules first. The open path uses Python stdlib only; official runs require `qbruntime` and NumPy. Copy `bench/examples/models.json` and point it at your `.f32` tensors and MXQ files.
 
 ```sh
 export MODELS=/path/to/models.json
@@ -53,8 +53,10 @@ PYTHONDONTWRITEBYTECODE=1 "$OPEN_PYTHON" -m bench report \
 
 ## Hardware-free tests
 
-From the suite root:
-
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s bench/tests -t . -v
 ```
+
+## Trademarks
+
+Independent community project; not affiliated with, endorsed by, or sponsored by Mobilint, Inc. Mobilint and ARIES are trademarks or registered trademarks of Mobilint, Inc.
