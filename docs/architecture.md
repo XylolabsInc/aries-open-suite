@@ -9,11 +9,11 @@ System specs, on-chip SRAM tiers, and software stack boundaries for Mobilint MLA
 
 | Subsystem | Specification |
 | --- | --- |
-| Accelerator | Mobilint ARIES (`aries-rb`, PCI ID `0x209F:0x0000`) |
+| Accelerator | Mobilint ARIES (`aries-rb`, PCI ID `0x209F:0x0000`), a Mobilint NPU on SEMIFIVE's 14 nm AI Inference SoC Platform, Samsung Foundry 14 nm ([lineage and sources](hardware-architecture.md#soc-lineage-and-ip)) |
 | Compute clusters and cores | 2 clusters: 8 local compute cores (`4` per cluster, `hw_id = 0..3`) + 2 global coordinator cores (`1` per cluster, `hw_id = 8`) |
 | Peak compute | `80 TOPS` (INT8) |
-| Active clocks (register reading) | `1,250 MHz` NPU, `1,000 MHz` NoC read live from `CLOCK_NPU`/`CLOCK_NOC` registers while active, not a published card spec (clock-gated with zero active FDs/VMAs) |
-| On-card memory | `16 GiB` LPDDR4X (`4 x 4 GiB` banks from `0x8_0000_0000`; driver allocator supports up to `32 GiB` / `8` banks, while `aries-open-runtime` caps at 4 banks / `16 GiB`, so 32 GiB cards are not supported end to end) |
+| Active clocks (register reading) | `1,250 MHz` NPU, `1,000 MHz` NoC read live from `CLOCK_NPU`/`CLOCK_NOC` registers while active (clock-gated with zero active FDs/VMAs). The NPU figure is the published 1.25 GHz NPU frequency, and Mobilint's Linux driver 1.15 names 1,250 MHz NPU and 1,000 MHz NoC as the firmware defaults |
+| On-card memory | `16 GiB` LPDDR4X on our card (MLA100 is offered with 16 or 32 GB) (`4 x 4 GiB` banks from `0x8_0000_0000`; driver allocator supports up to `32 GiB` / `8` banks, while `aries-open-runtime` caps at 4 banks / `16 GiB`, so 32 GiB cards are not supported end to end) |
 | Memory bandwidth | `66.7` GB/s (LPDDR4X) |
 | Host interface | PCIe `4.0 x8` (`16 GT/s`), 4 PLDA scatter-gather DMA channels (`ch0/ch2` TX, `ch1/ch3` RX) |
 | On-card firmware | Reported via `FW_VERSION` / `FW_CRC` registers (e.g., `1.2.5`, `1.2.8`) |
@@ -29,7 +29,7 @@ System specs, on-chip SRAM tiers, and software stack boundaries for Mobilint MLA
 | Local core LUT SRAM | `0x00A0_0000` (`SRAM_LUT_BASE`) | `0xFF48` 256-entry activation lookup tables, depthwise records, and VEC/SFU coefficient records | Core `u=1` DMA from DDR |
 | Local core Weight SRAM | `0x00B0_0000` (`B0`), `0x00B2_0000` (`B1`) | `128 KiB` spacing; compiler chunks up to `32` K-tiles (`64 KiB` W4 / `128 KiB` INT8) ping-ponged across `B0`/`B1` (capacity unpublished) | Core `u=1` DMA from DDR -> `64 x 64` weight tiles feeding MAC engines 0/1 |
 | Per-core RMI SRAM | BAR4 `0x1_00C0_0000` .. `0x1_18C0_0000` | Dynamic runtime parameter registers (`in_delta`, `out_delta`, `seq_len`, `cache_end`) | Host BAR4 WC write / `reg_write32` |
-| Cluster L2 SRAM | `0x1_0900_0000 .. 0x1_0A00_0000` (cl0), `0x1_1900_0000 .. 0x1_1A00_0000` (cl1) | `16 MiB` address window per cluster | Host DMA rejected with `-EINVAL`; 4-byte BAR read/write (`aries_pci_bar_rw`) and BAR4 `mmap` reach it |
+| Cluster L2 SRAM | `0x1_0900_0000 .. 0x1_0A00_0000` (cl0), `0x1_1900_0000 .. 0x1_1A00_0000` (cl1) | `16 MiB` per cluster (address window; Mobilint gives 16 MiB of shared SPM per cluster) | Host DMA rejected with `-EINVAL`; 4-byte BAR read/write (`aries_pci_bar_rw`) and BAR4 `mmap` reach it |
 | On-card LPDDR4X | `0x8_0000_0000 .. 0xB_FFFF_FFFF` (16 GiB MLA100) | `4 x 4 GiB` banks for `.mxq` weights, params, instruction streams, I/O tensors, and `@CAD` KV caches | Host PLDA SG-DMA (`<= 64 MiB` runtime chunks) and core `u=0/1/5` DMA |
 
 ## Open software stack

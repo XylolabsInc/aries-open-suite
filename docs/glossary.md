@@ -28,7 +28,7 @@ Terms used across `aries-open-suite`, `aries-open-driver`, `aries-open-runtime`,
 | `IOMMU DMA` | Strict IOMMU group translation (`/sys/kernel/iommu_groups/<N>/type == DMA`) faulting stray bus-master DMA. |
 | `@IPT` / `@OPT` | `.mxq` input/output tensor descriptors (`dtype_code`, `tensor_flags`, shapes, dynamic axes, scales, zero-points, optional scatter-gather map). |
 | `MAC_EXEC` | 64-bit ARIES MAC op (`0x10..0x13`) on `64 x 64` tiles with 10 5-bit regs and 8-bit flags; `regs[6]` selects W8/W4/W2 and `regs[0]`/`r63` select A16/O16. |
-| `MLA100` | Mobilint PCIe `4.0 x8` single-ARIES card (`16 GiB` LPDDR4X, `80 TOPS` INT8, `25 W` TDP). |
+| `MLA100` | Mobilint PCIe `4.0 x8` single-ARIES card (16 or 32 GB LPDDR4X, `80 TOPS` INT8, `25 W` TDP). |
 | `@MMA` | `.mxq` Model Metadata Archive holding big-endian MsgPack (`info`, `provenance`, `sg1`, optional `xylo_ext`). |
 | `Multi` / `Single` | Core modes locking 1 cluster for batch-4 per cluster (`multi`, via global core) or 1 local core (`single`, up to 8 concurrent replicas). |
 | `.mxq` (v7 / v8) | Plain, little-endian ARIES compiled model binary with `0x7856_3412` sentinels and wrapping 32-bit byte-sum checksums. |
