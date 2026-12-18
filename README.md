@@ -12,15 +12,15 @@
 
 <p align="center"><b>Open-source Linux driver, Rust runtime, and ONNX-to-MXQ compiler for Mobilint ARIES (MLA100)</b></p>
 
-Umbrella repo pinning the three open-source Mobilint ARIES (MLA100) components as Git submodules, with no vendor user-space libraries or compiler binaries.
+Umbrella workspace pinning the three open-source Mobilint ARIES (MLA100) repositories as Git submodules, with no vendor user-space libraries or compiler binaries.
 
 ## Submodules
 
 | Path | Repository | Role | License |
 | --- | --- | --- | --- |
 | `driver/` | [aries-open-driver](https://github.com/XylolabsInc/aries-open-driver) | Linux PCIe kernel module (`aries_open.ko`, derived from Mobilint `aries-driver 1.15` + `FAST_ABI v1`, `hwmon`, DKMS; C) | GPL-2.0-only |
-| `runtime/` | [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime) | Pure-Rust `.mxq` v7/v8 runtime (`aries-rt` CLI, `libaries_open_rt` C ABI, in-process mock device) | Apache-2.0 |
-| `compiler/` | [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler) | ONNX-to-MXQ compiler (`mxcc`), 64-bit ARIES disassembler, INT8/INT4 quantizers, host simulator (Rust) | Apache-2.0 |
+| `runtime/` | [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime) | Pure-Rust `.mxq` v7/v8 and `.mxqpack` (`MXQP` v1/v2) runtime (`aries-rt` CLI, `libaries_open_rt` C ABI, mock device) | Apache-2.0 |
+| `compiler/` | [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler) | ONNX-to-MXQ and LLM compiler (`mxcc`), 64-bit ARIES ISA codec, INT8/INT4 quantizers, host simulator (Rust) | Apache-2.0 |
 
 ## Quick start
 
@@ -34,26 +34,21 @@ make build && make test
 # Build or install Linux PCIe driver (DKMS)
 make build-driver     # in-place build
 make install-driver   # DKMS install
-```
 
-Example workflow:
-
-```sh
-# 1. Inspect device identity and telemetry (pass --mock without hardware)
+# Inspect device identity and run self-test (pass --mock without hardware)
 ./runtime/target/release/aries-rt info
 ./runtime/target/release/aries-rt selftest
 
-# 2. Compile an ONNX model to .mxq
+# Compile an ONNX model to .mxq and benchmark on card
 ./compiler/target/release/mxcc compile model.onnx -o model.mxq --calib calib.npy --weights mse --bits 8 --mode all
-
-# 3. Run or benchmark a compiled .mxq model
 ./runtime/target/release/aries-rt run model.mxq --mode global4 --iters 20
 ./runtime/target/release/aries-rt bench model.mxq --mode multi --iters 50 --workers 4
 ```
 
 ## Documentation
 
-- [bench/README.md](bench/README.md): reproducible vision benchmark harness comparing open and official stacks on the same card.
+- [docs/README.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/README.md): full topic map across all four ARIES repositories.
+- [bench/README.md](bench/README.md) and [docs/vision-benchmark.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/vision-benchmark.md): reproducible vision benchmark harness comparing open and official stacks on the same card.
 
 ## License
 
