@@ -1,10 +1,10 @@
-# ARIES Open-Stack Engineering Documentation Index
+# ARIES Open-Stack documentation index
 
 Umbrella docs index across all four Mobilint ARIES (MLA100) repos: `aries-open-suite`, `aries-open-driver`, `aries-open-runtime`, and `aries-open-compiler`.
 
-## Topic Map Across All Four Repositories
+## Topic map across all four repositories
 
-| Topic | Canonical Document | Repository |
+| Topic | Canonical document | Repository |
 | --- | --- | --- |
 | Hardware & software architecture | [architecture.md](architecture.md) | `aries-open-suite` |
 | ARIES chip, address map, execution model, and measured limits | [hardware-architecture.md](hardware-architecture.md) | `aries-open-suite` |
@@ -23,7 +23,7 @@ Umbrella docs index across all four Mobilint ARIES (MLA100) repos: `aries-open-s
 | Quantization (INT8/INT4, SmoothQuant, GPTQ, gaps) | [quantization.md](https://github.com/XylolabsInc/aries-open-compiler/blob/main/docs/quantization.md) | `aries-open-compiler` |
 | `mxcc` LLM (`skt/A.X-3.1-Light`) & 17-probe suite | [llm-and-validation.md](https://github.com/XylolabsInc/aries-open-compiler/blob/main/docs/llm-and-validation.md) | `aries-open-compiler` |
 
-## Repositories and Licenses
+## Repositories and licenses
 
 | Repository | License | Role | Index |
 | --- | --- | --- | --- |

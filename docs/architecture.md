@@ -1,8 +1,8 @@
-# Mobilint ARIES (MLA100) Hardware and Software Architecture
+# Mobilint ARIES (MLA100) hardware and software architecture
 
 Hardware specs and open software stack layout for Mobilint MLA100 (ARIES).
 
-## Hardware Specifications (MLA100 PCIe Card)
+## Hardware specifications (MLA100 PCIe card)
 
 | Subsystem | Specification |
 | --- | --- |
@@ -16,7 +16,7 @@ Hardware specs and open software stack layout for Mobilint MLA100 (ARIES).
 | On-card firmware | Reported via `FW_VERSION` / `FW_CRC` registers (e.g., `1.2.5`, `1.2.8`) |
 | Thermal design power | `25 W` TDP (active fan, PMIC rail telemetry via `hwmon`) |
 
-## Memory Hierarchy and On-Chip SRAM Tiers
+## Memory hierarchy and on-chip SRAM tiers
 
 Host-visible PCIe BAR windows, per-core local SRAM banks, cluster L2 SRAM, and off-chip LPDDR4X:
 
@@ -31,7 +31,7 @@ Host-visible PCIe BAR windows, per-core local SRAM banks, cluster L2 SRAM, and o
 | Cluster L2 SRAM | `0x1_0900_0000 .. 0x1_0A00_0000` (cl0), `0x1_1900_0000 .. 0x1_1A00_0000` (cl1) | `16 MiB` address window per cluster | Host DMA rejected with `-EINVAL`; 4-byte BAR read/write (`aries_pci_bar_rw`) and BAR4 `mmap` still reach it |
 | On-card LPDDR4X | `0x8_0000_0000 .. 0xB_FFFF_FFFF` (16 GiB MLA100) | `4 x 4 GiB` banks holding `.mxq` weights, params, instruction streams, I/O tensors, and `@CAD` KV caches | Host PLDA SG-DMA (`<= 64 MiB` runtime chunks) and core `u=0/1/5` DMA |
 
-## Open Software Stack Architecture
+## Open software stack architecture
 
 ```text
 +-----------------------------------------------------------------------------+
@@ -72,7 +72,7 @@ Host-visible PCIe BAR windows, per-core local SRAM banks, cluster L2 SRAM, and o
 +-----------------------------------------------------------------------------+
 ```
 
-## Detailed Component Guides
+## Detailed component guides
 
 - Driver memory map, DMA safety, and device ABI: [aries-open-driver/docs/README.md](https://github.com/XylolabsInc/aries-open-driver/blob/main/docs/README.md)
 - Runtime core modes, `ImemTracker`, tensor I/O, and LLM/VLM/ASR: [aries-open-runtime/docs/README.md](https://github.com/XylolabsInc/aries-open-runtime/blob/main/docs/README.md)

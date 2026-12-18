@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc. -->
 
-# ARIES Hardware Architecture
+# ARIES hardware architecture
 
 What the Mobilint ARIES NPU on the MLA100 card looks like from the host and from a compiled program, as far as public Mobilint material, our open driver, runtime and compiler, and measurements on one MLA100 (firmware `1.2.8`) show it.
 

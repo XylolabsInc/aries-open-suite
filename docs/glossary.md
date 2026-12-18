@@ -1,4 +1,4 @@
-# ARIES Open-Stack Glossary
+# ARIES Open-Stack glossary
 
 Terms used across `aries-open-suite`, `aries-open-driver`, `aries-open-runtime`, and `aries-open-compiler`.
 
@@ -16,7 +16,7 @@ Terms used across `aries-open-suite`, `aries-open-driver`, `aries-open-runtime`,
 | `FAST_ABI v1` | Private ioctl extensions (`0x80..0x82`) in `aries-open-driver`: `FAST_INFO`, `DMA_POLL`, `SUBMIT_BATCH`. |
 | `@GCX` | MXQv8-only 20-byte Graph Context Extension between `@MMA` and `@BDY`. |
 | `Global4` / `Global8` | Core modes locking 1 cluster (`5` cores, trigger `0` or `5`) or both clusters (`10` cores, triggers `0` and `5`). |
-| `Homogeneous dynamic A8` | LLM activation scaling for bias-free linears: compile with `in_scale = 1/127`, normalize each token by `max(|x_t|)`, rescale output by `max(|x_t|)`. |
+| `Homogeneous dynamic A8` | LLM activation scaling for bias-free linears: compile with `in_scale = 1/127`, normalize each token by `max(\|x_t\|)`, rescale output by `max(\|x_t\|)`. |
 | `hwmon` | Linux hardware monitoring device (`aries_hwmon.c`) exposing `temp1..4`, `in0..1`, `curr1..2`, `power1..2`, `pwm1`. |
 | `IMEM` (`0xFF14`) | Per-core instruction RAM (`0x0080_0000` local, `0x0880_0000` global) initialized by a `128 B` bootstrap (or legacy `320 B` self-overwriting bootstrap reloaded each run). |
 | `ImemTracker` | Lock-free `[AtomicU64; 10]` table in `aries-open-runtime` tracking `(model_uid, sub_id)` per core slot for multi-model sharing without clobbering. |
@@ -36,7 +36,7 @@ Terms used across `aries-open-suite`, `aries-open-driver`, `aries-open-runtime`,
 | `@RLC` | MXQv7 relocation section indexing 64-bit instruction words (`L0` `MOVI`, `L1` `DMA_LOAD` bank, `L2` `DMA_STORE` bank). |
 | `@RMI` | `.mxq` runtime parameter descriptor mapped onto BAR4 RMI SRAM (`in_delta`, `out_delta`, `seq_len`, `cache_end`); compiler `< 1.4` needs direct local + global writes. |
 | `SBR` | PCI Secondary Bus Reset (bit 6 of Bridge Control `0x3E` on a dedicated upstream bridge) recovering cores wedged across reloads. |
-| `Scoreboard` | Hardware unit sync via `0x04`/`0x05`/`0x06` (`DEP_FIRST`/`DEP_MID`/`DEP_LAST`), `lo = (SIGNAL << 16) | WAIT`. |
+| `Scoreboard` | Hardware unit sync via `0x04`/`0x05`/`0x06` (`DEP_FIRST`/`DEP_MID`/`DEP_LAST`), `lo = (SIGNAL << 16) \| WAIT`. |
 | `SRAM_08` | `0x08` region hazard/coherency tracker coordinating Activation SRAM across DMA and MAC units. |
 | `tiled64` | 64-channel blocked dynamic tensor layout `[C / 64, seq_len, 64]` for multi-token `0x0007` INT8 and `0x8003` IEEE-754 FP16 tensors. |
 | `TTFT` | Time to first token: prompt encode through prefill and first sampled token ID, excluding model load. |

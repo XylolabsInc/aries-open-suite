@@ -1,8 +1,8 @@
-# Stack-Wide Troubleshooting
+# Stack-wide troubleshooting
 
 Cross-component triage across `aries-open-driver`, `aries-open-runtime`, `aries-open-compiler`, and `bench/`. For kernel register fields and PCI reset commands, see [aries-open-driver/docs/troubleshooting.md](https://github.com/XylolabsInc/aries-open-driver/blob/main/docs/troubleshooting.md).
 
-## Symptom Decision Matrix
+## Symptom decision matrix
 
 | Symptom | Likely Layer | Root Cause & Fix |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ Cross-component triage across `aries-open-driver`, `aries-open-runtime`, `aries-
 | `mxcc` vision `.mxq` rejected or lacks native compute | Compiler / Vision | Vision CNN/YOLOv8 lowering emits `host-reference-only` until `VEC_EXEC`/`SFU`/non-1x1 conv opcodes are decoded; use `mxcc sim` on host or public `.mxq` files on silicon. |
 | `bench report` refuses to emit a comparison ratio | Suite `bench/` | Contract mismatch (`pci_bdf`, dataset, prepared-tensor SHA-256, contract hash, batch, warm-up, or iteration count). Regenerate both CSVs with identical arguments and inputs. |
 
-## Quick Health Check Sequence
+## Quick health check sequence
 
 ```sh
 # 1. Confirm IOMMU group is singleton strict DMA
