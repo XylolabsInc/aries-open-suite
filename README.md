@@ -10,6 +10,13 @@
 
 <h1 align="center">aries-open-suite</h1>
 
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-555555" alt="Apache-2.0 license"></a>
+  <img src="https://img.shields.io/badge/language-Python-007ec6" alt="Language Python">
+  <a href="https://huggingface.co/collections/Xylolabs/mobilint-npu-6b21e5f45f42de7cebea5038"><img src="https://img.shields.io/badge/Hugging%20Face-collection-ffbf00" alt="Hugging Face collection"></a>
+  <a href="https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/README.md"><img src="https://img.shields.io/badge/docs-read-007ec6" alt="Documentation"></a>
+</p>
+
 This workspace pins the Linux driver, Rust runtime, and ONNX compiler for Mobilint ARIES. After [building the suite](#quick-start), run the runtime self-test against the mock device.
 
 ```sh
