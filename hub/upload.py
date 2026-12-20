@@ -265,6 +265,7 @@ def upload_project(name: str, staged: Path, commit: str, org: str = "Xylolabs", 
     if main_stage.exists():
         shutil.rmtree(main_stage)
     main_stage.mkdir(parents=True)
+    shutil.copytree(staged / "assets", main_stage / "assets")
     (main_stage / "README.md").write_bytes((staged / "README.md").read_bytes())
     (main_stage / ".gitattributes").write_bytes((staged / ".gitattributes").read_bytes())
 
