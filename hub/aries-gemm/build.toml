@@ -7,7 +7,7 @@ backends = ["cpu"]
 upstream = "https://github.com/XylolabsInc/aries-open-suite"
 
 [general.hub]
-repo-id = "Xylolabs/aries-gemm"
+repo-id = "Xylolabs/gemm-Mobilint-ARIES"
 
 [torch-noarch]
 pyext = ["py", "pyi", "txt"]

@@ -16,7 +16,7 @@
 import torch
 from kernels import get_kernel
 
-REPO = "Xylolabs/aries-onnx-pack"
+REPO = "Xylolabs/onnx-pack-Mobilint-ARIES"
 op = get_kernel(REPO, version=1, backend="cpu", trust_remote_code=[REPO])
 
 g = torch.Generator().manual_seed(0)

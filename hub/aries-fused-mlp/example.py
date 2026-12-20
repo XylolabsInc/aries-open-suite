@@ -16,7 +16,7 @@
 import torch
 from kernels import get_kernel
 
-REPO = "Xylolabs/aries-fused-mlp"
+REPO = "Xylolabs/fused-mlp-Mobilint-ARIES"
 fused = get_kernel(REPO, version=1, backend="cpu", trust_remote_code=[REPO])
 
 g = torch.Generator().manual_seed(0)

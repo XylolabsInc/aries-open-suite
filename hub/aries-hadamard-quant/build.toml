@@ -7,7 +7,7 @@ backends = ["cpu"]
 upstream = "https://github.com/XylolabsInc/aries-open-suite"
 
 [general.hub]
-repo-id = "Xylolabs/aries-hadamard-quant"
+repo-id = "Xylolabs/hadamard-quant-Mobilint-ARIES"
 
 [torch-noarch]
 pyext = ["py", "pyi", "txt"]

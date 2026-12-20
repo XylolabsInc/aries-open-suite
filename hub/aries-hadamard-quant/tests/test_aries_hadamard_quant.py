@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
-"""Tests for Xylolabs/aries-hadamard-quant loaded via kernels.get_kernel."""
+"""Tests for Xylolabs/hadamard-quant-Mobilint-ARIES loaded via kernels.get_kernel."""
 
 import struct
 
@@ -8,7 +8,7 @@ import kernels
 import pytest
 import torch
 
-REPO = "Xylolabs/aries-hadamard-quant"
+REPO = "Xylolabs/hadamard-quant-Mobilint-ARIES"
 hq = kernels.get_kernel(REPO, version=1, backend="cpu", trust_remote_code=[REPO])
 
 

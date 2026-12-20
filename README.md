@@ -87,14 +87,15 @@ aries-rt selftest --mock
 
 ## Kernel Hub
 
-Four Python packages under [hub/](hub/README.md) are published to the Hugging Face [Kernel Hub](https://huggingface.co/docs/kernels):
+The packages under [hub/](hub/README.md) are published to the Hugging Face [Kernel Hub](https://huggingface.co/docs/kernels):
 
 | Package | Hub repository | Purpose |
 | --- | --- | --- |
-| [`hub/aries-gemm/`](hub/aries-gemm/CARD.md) | [`Xylolabs/aries-gemm`](https://huggingface.co/kernels/Xylolabs/aries-gemm) | INT8/INT4 GEMM `.mxq` v7/v8 compiler, ISA rules 1 to 5 validator, and runner (`mxcc sim` / `aries-rt`) |
-| [`hub/aries-fused-mlp/`](hub/aries-fused-mlp/CARD.md) | [`Xylolabs/aries-fused-mlp`](https://huggingface.co/kernels/Xylolabs/aries-fused-mlp) | Fused 2-layer MLP (`Gemm -> Relu -> Gemm`), `Conv+BN+Act`, and `SwiGLU` compiler and runner |
-| [`hub/aries-hadamard-quant/`](hub/aries-hadamard-quant/CARD.md) | [`Xylolabs/aries-hadamard-quant`](https://huggingface.co/kernels/Xylolabs/aries-hadamard-quant) | Standalone PyTorch block Hadamard rotation (`M=64`/`128`) and A8/A16/W4/O8/O16 quantizers |
-| [`hub/aries-onnx-pack/`](hub/aries-onnx-pack/CARD.md) | [`Xylolabs/aries-onnx-pack`](https://huggingface.co/kernels/Xylolabs/aries-onnx-pack) | Multi-input ONNX-to-`.mxqpack` (`onnx_pack_v1`) compiler, bundle inspector, and runner |
+| [`hub/aries-gemm/`](hub/aries-gemm/CARD.md) | [`Xylolabs/gemm-Mobilint-ARIES`](https://huggingface.co/kernels/Xylolabs/gemm-Mobilint-ARIES) | INT8/INT4 GEMM `.mxq` v7/v8 compiler, ISA rules 1 to 5 validator, and runner (`mxcc sim` / `aries-rt`) |
+| [`hub/aries-fused-mlp/`](hub/aries-fused-mlp/CARD.md) | [`Xylolabs/fused-mlp-Mobilint-ARIES`](https://huggingface.co/kernels/Xylolabs/fused-mlp-Mobilint-ARIES) | Fused 2-layer MLP (`Gemm -> Relu -> Gemm`), `Conv+BN+Act`, and `SwiGLU` compiler and runner |
+| [`hub/aries-hadamard-quant/`](hub/aries-hadamard-quant/CARD.md) | [`Xylolabs/hadamard-quant-Mobilint-ARIES`](https://huggingface.co/kernels/Xylolabs/hadamard-quant-Mobilint-ARIES) | Standalone PyTorch block Hadamard rotation (`M=64`/`128`) and A8/A16/W4/O8/O16 quantizers |
+| [`hub/aries-onnx-pack/`](hub/aries-onnx-pack/CARD.md) | [`Xylolabs/onnx-pack-Mobilint-ARIES`](https://huggingface.co/kernels/Xylolabs/onnx-pack-Mobilint-ARIES) | Multi-input ONNX-to-`.mxqpack` (`onnx_pack_v1`) compiler, bundle inspector, and runner |
+| [`hub/aries-host-simd/`](hub/aries-host-simd/CARD.md) | [Xylolabs/host-simd-Mobilint-ARIES](https://huggingface.co/kernels/Xylolabs/host-simd-Mobilint-ARIES) | Native CPU math, FWHT, grouped-query decode, and the Gated DeltaNet step |
 
 ## Documentation
 

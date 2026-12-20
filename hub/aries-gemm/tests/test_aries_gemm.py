@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
-"""Tests for Xylolabs/aries-gemm loaded via kernels.get_kernel."""
+"""Tests for Xylolabs/gemm-Mobilint-ARIES loaded via kernels.get_kernel."""
 
 import kernels
 import pytest
 import torch
 
-REPO = "Xylolabs/aries-gemm"
+REPO = "Xylolabs/gemm-Mobilint-ARIES"
 aries_gemm = kernels.get_kernel(REPO, version=1, backend="cpu", trust_remote_code=[REPO])
 
 
