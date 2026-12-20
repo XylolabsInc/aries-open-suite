@@ -10,9 +10,13 @@
 
 <h1 align="center">aries-open-suite</h1>
 
-<p align="center"><b>Open-source Linux driver, Rust runtime, and ONNX-to-MXQ compiler for Mobilint ARIES (MLA100)</b></p>
+This workspace pins the Linux driver, Rust runtime, and ONNX compiler for Mobilint ARIES. After [building the suite](#quick-start), run the runtime self-test against the mock device.
 
-Umbrella workspace pinning the three open-source Mobilint ARIES (MLA100) repositories as Git submodules, with no vendor user-space libraries or compiler binaries.
+```sh
+./runtime/target/release/aries-rt selftest --mock
+```
+
+[Hugging Face collection](https://huggingface.co/collections/Xylolabs/mobilint-npu-6b21e5f45f42de7cebea5038) · [Xylolabs](https://xylolabs.com)
 
 ## Submodules
 
