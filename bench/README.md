@@ -23,15 +23,14 @@ export OFFICIAL_PYTHON=/path/to/python-with-qbruntime
 export OPEN_DRIVER_VERSION=unknown
 export OFFICIAL_DRIVER_VERSION=unknown
 
-# Build libaries_open_rt.so
-CARGO_TARGET_DIR=/tmp/suite-bench-runtime-target \
-  cargo build --offline --release --manifest-path runtime/Cargo.toml -p aries-ffi
+# Build and install aries-rt, mxcc, and libaries_open_rt.so into ~/.local
+./scripts/install.sh --with-ffi
 
 # Open stack
 PYTHONDONTWRITEBYTECODE=1 "$OPEN_PYTHON" -m bench run \
   --models "$MODELS" --stack ours --mode single \
   --tensor-root "$TENSORS" --imagenet-labels "$IMAGENET_LABELS" \
-  --library /tmp/suite-bench-runtime-target/release/libaries_open_rt.so \
+  --library "$HOME/.local/lib/libaries_open_rt.so" \
   --device "$OPEN_DEVICE" --pci-bdf "$BDF" \
   --driver aries-open-driver --driver-version "$OPEN_DRIVER_VERSION" \
   --driver-git "$(git -C driver rev-parse HEAD)" \

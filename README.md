@@ -17,7 +17,13 @@
   <a href="https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/README.md"><img src="https://img.shields.io/badge/docs-read-007ec6" alt="Documentation"></a>
 </p>
 
-This workspace pins the Linux driver, Rust runtime (`aries-rt`), and ONNX/LLM compiler (`mxcc`) for Mobilint ARIES (MLA100). Install the stack and run a published model or hardware-free self-test in three commands:
+This workspace pins the Linux driver, Rust runtime (`aries-rt`), and ONNX/LLM compiler (`mxcc`) for Mobilint ARIES (MLA100). Install prebuilt Linux `x86_64` binaries (`aries-rt` + `mxcc`) in one command (no Rust toolchain or clone needed):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/aries-open-suite/main/scripts/install.sh | bash -s -- --prebuilt
+```
+
+Or clone and build the full stack from source:
 
 ```sh
 git clone --recurse-submodules https://github.com/XylolabsInc/aries-open-suite.git && cd aries-open-suite
@@ -37,10 +43,10 @@ git clone --recurse-submodules https://github.com/XylolabsInc/aries-open-suite.g
 
 ## Install, start, and run
 
-Requires Rust 1.98+ for `runtime/` and `compiler/`, and Linux 5.15 through 7.0 kernel headers plus `dkms` for `driver/`.
+Prebuilt Linux `x86_64` installs (`--prebuilt`) need no Rust toolchain. Source builds require Rust 1.98+ for `runtime/` and `compiler/`, and Linux 5.15 through 7.0 kernel headers plus `dkms` for `driver/`.
 
 ```sh
-# 1. Install aries-rt and mxcc into ~/.local/bin (plain clone runs submodule init automatically)
+# 1. Install aries-rt and mxcc into ~/.local/bin (add --prebuilt to skip compiling Rust)
 ./scripts/install.sh
 export PATH="$HOME/.local/bin:$PATH"
 
