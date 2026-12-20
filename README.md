@@ -17,19 +17,19 @@
   <a href="https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/README.md"><img src="https://img.shields.io/badge/docs-read-007ec6" alt="Documentation"></a>
 </p>
 
-This workspace pins the Linux driver, Rust runtime (`aries-rt`), and ONNX/LLM compiler (`mxcc`) for Mobilint ARIES (MLA100). Install prebuilt Linux `x86_64` binaries (`aries-rt` + `mxcc`) in one command (no Rust toolchain or clone needed):
+Compile ONNX models with `mxcc` and run them with `aries-rt` on Mobilint ARIES
+(MLA100). The Linux x86_64 installer verifies both release archives, installs the
+binaries in `~/.local/bin`, and runs the mock self-test and a compiler check.
+Use Bash with `curl`, `tar`, `gzip`, `install` and either `sha256sum` or `shasum`.
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/XylolabsInc/aries-open-suite/main/scripts/install.sh | bash -s -- --prebuilt
+```bash
+(set -o pipefail && curl -fsSL https://raw.githubusercontent.com/XylolabsInc/aries-open-suite/main/scripts/install.sh | bash -s -- --prebuilt) &&
+export PATH="$HOME/.local/bin:$PATH" &&
+aries-rt info --mock --json
 ```
 
-Or clone and build the full stack from source:
-
-```sh
-git clone --recurse-submodules https://github.com/XylolabsInc/aries-open-suite.git && cd aries-open-suite
-./scripts/install.sh                          # add --with-driver on Linux hosts with an MLA100 card
-./runtime/scripts/run-hf.sh --prompt "Hello"  # add --mock or --cpu-sim without hardware
-```
+The JSON should report `"backend": "mock-aries-mla100"`. For a source build
+with pinned versions, see [Quickstart for agents](#quickstart-for-agents).
 
 [Hugging Face collection](https://huggingface.co/collections/Xylolabs/mobilint-npu-6b21e5f45f42de7cebea5038) · [Xylolabs](https://xylolabs.com)
 
@@ -41,49 +41,41 @@ git clone --recurse-submodules https://github.com/XylolabsInc/aries-open-suite.g
 | `runtime/` | [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime) | Pure-Rust `.mxq` v7/v8 and `.mxqpack` (`MXQP` v1/v2) runtime (`aries-rt` CLI, `libaries_open_rt` C ABI, mock device) | Apache-2.0 |
 | `compiler/` | [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler) | ONNX-to-MXQ and LLM compiler (`mxcc`), 64-bit ARIES ISA codec, INT8/INT4 quantizers, host simulator (Rust) | Apache-2.0 |
 
-## Install, start, and run
+## Quickstart for agents
 
-Prebuilt Linux `x86_64` installs (`--prebuilt`) need no Rust toolchain. Source builds require Rust 1.98+ for `runtime/` and `compiler/`, and Linux 5.15 through 7.0 kernel headers plus `dkms` for `driver/`.
+Use Git, Bash, GNU Make, a C toolchain and Rust 1.98+ with Cargo.
+Run in a directory where Git can create a fresh checkout.
 
 ```sh
-# 1. Install aries-rt and mxcc into ~/.local/bin (add --prebuilt to skip compiling Rust)
-./scripts/install.sh
-export PATH="$HOME/.local/bin:$PATH"
+git clone --recurse-submodules https://github.com/XylolabsInc/aries-open-suite.git && cd aries-open-suite &&
+./scripts/install.sh --prefix "$HOME/.local" --skip-test &&
+PATH="$HOME/.local/bin:$PATH" make quickstart
+```
 
-# 2. Optional: install Linux PCIe DKMS driver and udev rule on MLA100 hosts
-make install-driver
+The final command runs `aries-rt selftest --mock`, then compiles a generated
+ONNX model and checks its simulated output against FP32. Expect
+`ALL SELFTEST CHECKS PASSED`, `mxcc quickstart PASS (linear)` and exit 0.
+Stop on any nonzero exit. No driver, card or model download is required.
 
-# 3. Verify toolchain, device status, mock runtime, and compiler pipeline
-make doctor
-make quickstart
+`test -c /dev/aries0` reports whether the first device node exists (0 present,
+1 absent). The smoke test always uses the mock. `make doctor` prints a status
+report even when tools are missing. See [AGENTS.md](AGENTS.md) for other targets.
 
-# 4. Run a published HF LLM pack or compile your own ONNX model
+## Run on an MLA100
+
+From the source checkout on Linux, follow the
+[driver setup](https://github.com/XylolabsInc/aries-open-driver#install-and-start)
+for matching headers and DKMS. Once all clients have stopped, run
+`make install-driver`. With access to `/dev/aries0` and curl or the `hf` CLI,
+download and run the default Qwen3-1.7B pack.
+
+```sh
+export PATH="$HOME/.local/bin:$PATH" &&
+aries-rt info && aries-rt selftest &&
 ./runtime/scripts/run-hf.sh --prompt "Hello" --max-tokens 64
-mxcc compile model.onnx -o model.mxq --calib calib.npy --weights mse --bits 8 --mode all
-aries-rt run model.mxq --mode global4 --iters 20
 ```
 
-## Quickstart for Agents
-
-Non-interactive full-stack setup and verification sequence (see [AGENTS.md](AGENTS.md)):
-
-```sh
-# Bootstrap, install, and verify without hardware
-git submodule update --init --recursive
-./scripts/install.sh
-make doctor
-make test
-make check
-
-# Machine-readable device and bundle checks (omit --mock on /dev/aries0)
-aries-rt info --mock --json
-aries-rt selftest --mock
-./compiler/scripts/quickstart.sh linear
-```
-
-- Check `make doctor` and `fuser /dev/aries*` before any driver reload or hardware inference job; only one process may hold `/dev/aries0` at a time.
-- Validate every new compiler output off-device (`mxcc validate`, `mxcc check`, `aries-rt pack-llm --cpu-sim`) before running on silicon.
-- After pushing commits to `driver/`, `runtime/`, or `compiler/`, fast-forward and sign the matching submodule pointer here (`git commit -S`).
+For an ONNX input, see the [compiler examples](https://github.com/XylolabsInc/aries-open-compiler).
 
 ## Kernel Hub
 
