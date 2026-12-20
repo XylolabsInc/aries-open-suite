@@ -1,0 +1,13 @@
+[general]
+name = "aries-onnx-pack"
+version = 1
+edition = 6
+license = "Apache-2.0"
+backends = ["cpu"]
+upstream = "https://github.com/XylolabsInc/aries-open-suite"
+
+[general.hub]
+repo-id = "Xylolabs/aries-onnx-pack"
+
+[torch-noarch]
+pyext = ["py", "pyi", "txt"]

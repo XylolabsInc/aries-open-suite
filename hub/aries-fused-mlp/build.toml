@@ -1,0 +1,13 @@
+[general]
+name = "aries-fused-mlp"
+version = 1
+edition = 6
+license = "Apache-2.0"
+backends = ["cpu"]
+upstream = "https://github.com/XylolabsInc/aries-open-suite"
+
+[general.hub]
+repo-id = "Xylolabs/aries-fused-mlp"
+
+[torch-noarch]
+pyext = ["py", "pyi", "txt"]
