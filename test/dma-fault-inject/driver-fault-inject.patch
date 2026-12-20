@@ -1,0 +1,159 @@
+diff --git a/Makefile b/Makefile
+index 13ed990..6b7fff1 100644
+--- a/Makefile
++++ b/Makefile
+@@ -9,6 +9,27 @@ aries_open-objs := aries_main.o aries_pci.o aries_dma.o aries_mm.o aries_core.o
+ 
+ ccflags-y += -Wall
+ 
++# modpost hashes the raw sources, including disabled #ifdef blocks. Keep the
++# production inputs untouched and build separate, disposable test units.
++fi_sources := aries_dma_fi.c aries_hwmon_fi.c aries_main_fi.c
++clean-files += $(fi_sources) $(addsuffix .tmp,$(fi_sources))
++ifeq ($(origin FAULT_INJECT),command line)
++ifeq ($(FAULT_INJECT),1)
++ccflags-y += -DARIES_DMA_FAULT_INJECT
++aries_open-objs := $(foreach o,$(aries_open-objs),\
++	$(if $(filter $(o),$(fi_sources:_fi.c=.o)),$(o:.o=_fi.o),$(o)))
++aries_open-objs += aries_fault.o
++
++ifneq ($(KERNELRELEASE),)
++targets += $(fi_sources)
++quiet_cmd_aries_fi = GEN     $@
++      cmd_aries_fi = $(AWK) -f $(src)/fault_inject.awk $< > $@.tmp && mv $@.tmp $@
++$(addprefix $(obj)/,$(fi_sources)): $(obj)/%_fi.c: $(src)/%.c $(src)/fault_inject.awk FORCE
++	$(call if_changed,aries_fi)
++endif
++endif
++endif
++
+ MOD_DIR := $(or $(M),$(PWD))
+ ifneq ($(wildcard $(MOD_DIR)/.git),)
+ 	GIT_REV := $(shell git -C $(MOD_DIR) rev-parse --short=8 HEAD 2>/dev/null)
+diff --git a/aries_fault.c b/aries_fault.c
+new file mode 100644
+index 0000000..0d09c01
+--- /dev/null
++++ b/aries_fault.c
+@@ -0,0 +1,67 @@
++// SPDX-License-Identifier: GPL-2.0-only
++// Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
++/* Supervised MLA100 test only. No change to the production ioctl ABI. */
++#include <linux/module.h>
++
++#include "aries_open.h"
++#include "aries_fault.h"
++
++static unsigned int fail_dma_stops;
++module_param(fail_dma_stops, uint, 0644);
++MODULE_PARM_DESC(fail_dma_stops, "Fail the next N confirmed post-completion DMA stops (test only)");
++
++/* Called at dma_submit:out_stop after both completion and real stop succeeded. */
++bool aries_fault_stop(struct aries_open_dev *adev, enum aries_dma_chan chan)
++{
++	bool inject;
++
++	/* Serialize concurrent channels with parameter reads and writes. */
++	kernel_param_lock(THIS_MODULE);
++	inject = fail_dma_stops != 0;
++	if (inject)
++		fail_dma_stops--;
++	kernel_param_unlock(THIS_MODULE);
++	if (inject)
++		dev_info(&adev->pdev->dev, "DMA FI ch%d completed and stopped, injecting -EIO\n", chan);
++	return inject;
++}
++
++static ssize_t dma_hold_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct aries_open_dev *adev = dev_get_drvdata(dev);
++	struct aries_ddr_alloc_blk *blk;
++	size_t mappings, blocks = 0;
++	u64 bytes = 0;
++	int i, len;
++
++	mutex_lock(&adev->graveyard_lock);
++	mappings = list_count_nodes(&adev->dma_graveyard);
++	mutex_unlock(&adev->graveyard_lock);
++
++	mutex_lock(&adev->ddr.lock);
++	list_for_each_entry(blk, &adev->ddr.graveyard, graveyard_node) {
++		blocks++;
++		bytes += blk->size;
++	}
++	len = sysfs_emit(buf, "dma_dead=%d dma_quarantined=%d dma_reset_verified=%d "
++			 "dma_mappings=%zu ddr_blocks=%zu ddr_bytes=%llu bank_avail=",
++			 atomic_read(&adev->dma_dead), atomic_read(&adev->dma_quarantined),
++			 READ_ONCE(adev->dma_reset_verified), mappings, blocks, bytes);
++	for (i = 0; i < adev->ddr.num_banks; i++)
++		len += sysfs_emit_at(buf, len, "%s%llu", i ? "," : "", adev->ddr.banks[i].avail);
++	mutex_unlock(&adev->ddr.lock);
++	return len + sysfs_emit_at(buf, len, "\n");
++}
++DEVICE_ATTR_RO(dma_hold);
++
++/* Only the final device release can reach these lists now. The sysfs node
++ * is gone and the DDR mutex has already been destroyed on the second call.
++ */
++void aries_fault_report(struct aries_open_dev *adev, const char *stage)
++{
++	if (READ_ONCE(adev->dma_reset_verified))
++		dev_info(&adev->pdev->dev,
++			 "DMA FI %s: dma_reset_verified=1 dma_mappings=%zu ddr_blocks=%zu\n",
++			 stage, list_count_nodes(&adev->dma_graveyard),
++			 list_count_nodes(&adev->ddr.graveyard));
++}
+diff --git a/aries_fault.h b/aries_fault.h
+new file mode 100644
+index 0000000..d16ecfb
+--- /dev/null
++++ b/aries_fault.h
+@@ -0,0 +1,9 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc. */
++#ifndef ARIES_DMA_FAULT_INJECT
++#error "Only build with FAULT_INJECT=1"
++#endif
++
++extern struct device_attribute dev_attr_dma_hold;
++bool aries_fault_stop(struct aries_open_dev *adev, enum aries_dma_chan chan);
++void aries_fault_report(struct aries_open_dev *adev, const char *stage);
+diff --git a/fault_inject.awk b/fault_inject.awk
+new file mode 100644
+index 0000000..014bca4
+--- /dev/null
++++ b/fault_inject.awk
+@@ -0,0 +1,33 @@
++# SPDX-License-Identifier: GPL-2.0-only
++# Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
++# Only used by FAULT_INJECT=1. Require exactly one of each insertion point.
++{ print }
++$0 == "#include \"aries_open.h\"" {
++	print "#include \"aries_fault.h\""
++	header++
++}
++$0 == "\tstop_rc = dma_chan_stop(adev, chan, !completed);" {
++	print "\tif (completed && !stop_rc && aries_fault_stop(adev, chan))"
++	print "\t\tstop_rc = -EIO;"
++	stop++
++}
++$0 == "\t&dev_attr_fast_abi_version.attr," {
++	print "\t&dev_attr_dma_hold.attr,"
++	attr++
++}
++$0 == "\tif (!aries_dma_must_hold(adev)) {" {
++	print "\t\taries_fault_report(adev, \"before drain\");"
++	before++
++}
++$0 == "\taries_mm_destroy(adev);" {
++	print "\taries_fault_report(adev, \"after destroy\");"
++	after++
++}
++END {
++	if (header != 1 || stop != (FILENAME ~ /aries_dma\.c$/) ||
++	    attr != (FILENAME ~ /aries_hwmon\.c$/) ||
++	    before != (FILENAME ~ /aries_main\.c$/) || after != before) {
++		print "Unexpected DMA fault injection sites in " FILENAME > "/dev/stderr"
++		exit 1
++	}
++}

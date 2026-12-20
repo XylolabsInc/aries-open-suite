@@ -1,0 +1,798 @@
+diff --git a/crates/aries-ioctl/src/error.rs b/crates/aries-ioctl/src/error.rs
+index 7d33b46..2c605eb 100644
+--- a/crates/aries-ioctl/src/error.rs
++++ b/crates/aries-ioctl/src/error.rs
+@@ -57,6 +57,17 @@ pub enum IoctlError {
+ }
+ 
+ impl IoctlError {
++    /// Check the exact ioctl errno, including on DMA_FREE where other errors are uncertain too.
++    pub fn is_eio(&self) -> bool {
++        matches!(
++            self,
++            Self::Sys {
++                errno: libc::EIO,
++                ..
++            }
++        )
++    }
++
+     /// Staging and argument checks can fail before a DMA job is submitted.
+     pub fn is_dma_setup_error(&self) -> bool {
+         matches!(self, Self::DmaResource { .. } | Self::InvalidArgument(_))
+diff --git a/crates/aries-ioctl/src/linux.rs b/crates/aries-ioctl/src/linux.rs
+index 9919d7a..6bcc0d9 100644
+--- a/crates/aries-ioctl/src/linux.rs
++++ b/crates/aries-ioctl/src/linux.rs
+@@ -18,7 +18,7 @@ mod imp {
+     use std::fs::{File, OpenOptions};
+     use std::os::fd::AsRawFd;
+     use std::os::unix::fs::OpenOptionsExt;
+-    use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
++    use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, Ordering};
+     use std::sync::{Mutex, RwLock};
+ 
+     const BAR4_PAGE_SIZE: u64 = 4096;
+@@ -62,6 +62,7 @@ mod imp {
+         poll_threshold: u32,
+         chunk_bytes: usize,
+         transfer_lock: Mutex<()>,
++        host_releases: AtomicU64,
+         bar4_fast_pages: [AtomicPtr<u8>; BAR4_FAST_SLOTS],
+         bar4_pages: RwLock<BTreeMap<u64, MappedBarWindow>>,
+     }
+@@ -84,6 +85,7 @@ mod imp {
+                 poll_threshold: 0,
+                 chunk_bytes,
+                 transfer_lock: Mutex::new(()),
++                host_releases: AtomicU64::new(0),
+                 bar4_fast_pages: std::array::from_fn(|_| AtomicPtr::new(std::ptr::null_mut())),
+                 bar4_pages: RwLock::new(BTreeMap::new()),
+             };
+@@ -99,6 +101,11 @@ mod imp {
+             &self.path
+         }
+ 
++        /// Runtime notifications that DMA storage is being released or reused on this fd.
++        pub fn dma_host_releases(&self) -> u64 {
++            self.host_releases.load(Ordering::Relaxed)
++        }
++
+         fn ioctl_raw(&self, req: u32, arg: usize, op: &'static str) -> Result<i32> {
+             // SAFETY: File descriptor is owned by self and valid for the duration of the syscall.
+             // POSIX ioctl returns -1 on error (values like GET_CRC 0xCCCCxxxx have bit 31 set).
+@@ -587,6 +594,10 @@ mod imp {
+             Ok(())
+         }
+ 
++        fn dma_host_release(&self, _user_ptr: u64, _byte_size: usize) {
++            self.host_releases.fetch_add(1, Ordering::Relaxed);
++        }
++
+         fn dma_write_pinned(
+             &self,
+             npu_phy_addr: u64,
+diff --git a/crates/aries-ioctl/src/mock.rs b/crates/aries-ioctl/src/mock.rs
+index 8d30fe8..9cd0dd0 100644
+--- a/crates/aries-ioctl/src/mock.rs
++++ b/crates/aries-ioctl/src/mock.rs
+@@ -121,12 +121,30 @@ struct MockRegistration {
+     size: u64,
+     direction: DmaDirection,
+     inflight: Option<Range<u64>>,
++    quarantined: bool,
++}
++
++struct MockAllocation {
++    size: u64,
++    owner: Option<u64>, // None once the closing fd has moved it to the graveyard
++}
++
++/// Card-wide state for strict DMA lifetime tests. No simulated reset.
++#[derive(Debug, PartialEq, Eq)]
++pub struct MockDmaHold {
++    pub dead: bool,
++    pub armed: bool,
++    pub mappings: usize,
++    pub ddr_blocks: usize,
++    pub ddr_bytes: u64,
++    pub bank_avail: Vec<u64>,
+ }
+ 
+ struct MockState {
++    next_fd: u64,
+     ddr_banks: u32,
+     free_extents: BTreeMap<u64, u64>, // start -> len
+-    allocs: BTreeMap<u64, u64>,       // start -> len
++    allocs: BTreeMap<u64, MockAllocation>,
+     mem: MockMemorySpace,
+     locked_cores: [bool; ARIES_NUM_ALL_CORES],
+     core_lock_counts: [u64; ARIES_NUM_ALL_CORES],
+@@ -136,7 +154,7 @@ struct MockState {
+     max_dma_bytes: usize,
+     memlock_bytes: Option<u64>,
+     memlock_used: u64,
+-    registered: BTreeMap<u64, MockRegistration>,
++    registered: BTreeMap<(u64, u64), MockRegistration>, // (fd, host pointer)
+     dma_dead: bool,
+     fail_stop: bool,
+     wait_for_dma: usize,
+@@ -157,10 +175,11 @@ struct MockState {
+ 
+ /// Complete simulated Mobilint ARIES / MLA100 card (2 clusters x 5 cores, 16 GiB DDR default).
+ pub struct MockDevice {
+-    state: Mutex<MockState>,
++    fd: u64,
++    state: Arc<Mutex<MockState>>,
+     transfer_lock: Mutex<()>,
+     strict_dma: bool,
+-    dma_ready: Condvar,
++    dma_ready: Arc<Condvar>,
+ }
+ 
+ impl MockDevice {
+@@ -176,7 +195,9 @@ impl MockDevice {
+             free_extents.insert(base, ARIES_DRAM_BANK_SIZE);
+         }
+         Self {
+-            state: Mutex::new(MockState {
++            fd: 1,
++            state: Arc::new(Mutex::new(MockState {
++                next_fd: 2,
+                 ddr_banks: banks,
+                 free_extents,
+                 allocs: BTreeMap::new(),
+@@ -218,18 +239,51 @@ impl MockDevice {
+                 exec_time: Duration::ZERO,
+                 strict_busy_dma: false,
+                 busy_until: [None; ARIES_NUM_ALL_CORES],
+-            }),
++            })),
+             transfer_lock: Mutex::new(()),
+             strict_dma: false,
+-            dma_ready: Condvar::new(),
++            dma_ready: Arc::new(Condvar::new()),
+         }
+     }
+ 
+     /// Model the driver's independent pinned registrations, bypassing the staging lock.
+     pub fn with_strict_dma() -> Self {
++        let mut dev = Self::new();
++        dev.strict_dma = true;
++        dev
++    }
++
++    /// Another open on this strict card, with independent DMA and DDR ownership.
++    pub fn open_peer(&self) -> Self {
++        assert!(self.strict_dma);
++        let mut st = self.state.lock().expect("mock lock");
++        let fd = st.next_fd;
++        st.next_fd += 1;
++        st.telemetry.active_fds += 1;
+         Self {
++            fd,
++            state: self.state.clone(),
++            transfer_lock: Mutex::new(()),
+             strict_dma: true,
+-            ..Self::new()
++            dma_ready: self.dma_ready.clone(),
++        }
++    }
++
++    pub fn dma_hold(&self) -> MockDmaHold {
++        let st = self.state.lock().expect("mock lock");
++        let mut bank_avail = vec![0; st.ddr_banks as usize];
++        for (&start, &size) in &st.free_extents {
++            let bank = (start - ARIES_DRAM_BASE_ADDR) / ARIES_DRAM_BANK_SIZE;
++            bank_avail[bank as usize] += size;
++        }
++        let held = st.allocs.values().filter(|a| a.owner.is_none());
++        MockDmaHold {
++            dead: st.dma_dead,
++            armed: st.fail_stop,
++            mappings: st.registered.values().filter(|r| r.quarantined).count(),
++            ddr_blocks: held.clone().count(),
++            ddr_bytes: held.map(|a| a.size).sum(),
++            bank_avail,
+         }
+     }
+ 
+@@ -303,7 +357,69 @@ impl Default for MockDevice {
+     }
+ }
+ 
++impl Drop for MockDevice {
++    fn drop(&mut self) {
++        // The last handle discards the card. Avoid locking on single-handle tests,
++        // including tests that deliberately panic with the state lock held.
++        if Arc::strong_count(&self.state) == 1 {
++            return;
++        }
++        let Ok(mut st) = self.state.lock() else {
++            return;
++        };
++        st.telemetry.active_fds -= 1;
++        let dead = st.dma_dead;
++        let owned: Vec<_> = st
++            .allocs
++            .iter()
++            .filter(|(_, a)| a.owner == Some(self.fd))
++            .map(|(&addr, _)| addr)
++            .collect();
++        for addr in owned {
++            if dead {
++                st.allocs.get_mut(&addr).unwrap().owner = None;
++            } else {
++                st.release_ddr(addr);
++            }
++        }
++        st.registered.retain(|&(fd, _), reg| {
++            if fd != self.fd {
++                return true;
++            }
++            reg.quarantined = dead;
++            dead
++        });
++    }
++}
++
+ impl MockState {
++    fn release_ddr(&mut self, phy_addr: u64) {
++        let size = self.allocs.remove(&phy_addr).expect("owned DDR").size;
++        let mut new_start = phy_addr;
++        let mut new_len = size;
++
++        // Coalesce with preceding extent in same bank
++        if let Some((&prev_start, &prev_len)) = self.free_extents.range(..new_start).next_back()
++            && prev_start + prev_len == new_start
++            && (prev_start / ARIES_DRAM_BANK_SIZE) == (new_start / ARIES_DRAM_BANK_SIZE)
++        {
++            self.free_extents.remove(&prev_start);
++            new_start = prev_start;
++            new_len += prev_len;
++        }
++        // Coalesce with following extent in same bank
++        let end = new_start + new_len;
++        if let Some(&next_len) = self.free_extents.get(&end)
++            && (end / ARIES_DRAM_BANK_SIZE) == (new_start / ARIES_DRAM_BANK_SIZE)
++        {
++            self.free_extents.remove(&end);
++            new_len += next_len;
++        }
++
++        self.free_extents.insert(new_start, new_len);
++        self.stats.ddr_free_count += 1;
++    }
++
+     fn any_core_busy(&self, now: Instant) -> bool {
+         self.busy_until.iter().flatten().any(|&t| t > now)
+     }
+@@ -430,7 +546,7 @@ impl MockDevice {
+         if size == 0 || size > st.max_dma_bytes as u64 || ptr.checked_add(size).is_none() {
+             return Err(mock_errno("DMA_ALLOC", libc::EINVAL));
+         }
+-        if st.registered.contains_key(&ptr) {
++        if st.registered.contains_key(&(self.fd, ptr)) {
+             return Err(mock_errno("DMA_ALLOC", libc::EBUSY));
+         }
+         let pinned = st
+@@ -447,11 +563,12 @@ impl MockDevice {
+             return Err(mock_errno("DMA_ALLOC", libc::ENOMEM));
+         }
+         st.registered.insert(
+-            ptr,
++            (self.fd, ptr),
+             MockRegistration {
+                 size,
+                 direction,
+                 inflight: None,
++                quarantined: false,
+             },
+         );
+         st.stats.dma_pin_count += 1;
+@@ -461,11 +578,17 @@ impl MockDevice {
+ 
+     fn unregister_dma(&self, ptr: u64, size: u64, direction: DmaDirection) -> Result<()> {
+         let mut st = self.state.lock().expect("mock lock");
++        let key = (self.fd, ptr);
+         if st.dma_dead {
++            // DMA_FREE consumes the fd's registration even though it reports EIO.
++            // Keep tracking its pages for the host lifetime assertion.
++            if let Some(reg) = st.registered.get_mut(&key) {
++                reg.quarantined = true;
++            }
+             st.stats.dma_free_errors += 1;
+             return Err(mock_errno("DMA_FREE", libc::EIO));
+         }
+-        let Some(reg) = st.registered.get(&ptr) else {
++        let Some(reg) = st.registered.get(&key) else {
+             return Err(mock_errno("DMA_FREE", libc::EINVAL));
+         };
+         if reg.size != size || reg.direction != direction {
+@@ -474,7 +597,7 @@ impl MockDevice {
+         if reg.inflight.is_some() {
+             return Err(mock_errno("DMA_FREE", libc::EBUSY));
+         }
+-        st.registered.remove(&ptr);
++        st.registered.remove(&key);
+         st.stats.dma_unpin_count += 1;
+         Ok(())
+     }
+@@ -497,7 +620,7 @@ impl MockDevice {
+         }
+         let reg = st
+             .registered
+-            .get_mut(&base)
++            .get_mut(&(self.fd, base))
+             .ok_or(IoctlError::DmaNotRegistered { ptr: base })?;
+         if reg.inflight.is_some() {
+             return Err(mock_errno("DMA_TRANSACTION", libc::EBUSY));
+@@ -548,7 +671,7 @@ impl MockDevice {
+             }
+         }
+         st.registered
+-            .get_mut(&base)
++            .get_mut(&(self.fd, base))
+             .expect("active registration")
+             .inflight = None;
+         st.stats.dma_inflight -= 1;
+@@ -579,7 +702,7 @@ impl AriesDevice for MockDevice {
+             pcie_gen: 4,
+             pcie_lanes: 8,
+             driver_version: "1.15.0-open1-mock".to_owned(),
+-            active_fds: 1,
++            active_fds: st.telemetry.active_fds as u16,
+             monitor_fds: 0,
+         })
+     }
+@@ -600,7 +723,7 @@ impl AriesDevice for MockDevice {
+             ddr_banks: st.ddr_banks,
+             ddr_total_bytes: total,
+             ddr_free_bytes: free,
+-            active_fds: 1,
++            active_fds: st.telemetry.active_fds as u32,
+             monitor_fds: 0,
+             hwmon_registered: 1,
+             max_dma_bytes: st.max_dma_bytes as u32,
+@@ -669,16 +792,27 @@ impl AriesDevice for MockDevice {
+             st.free_extents.insert(alloc_end, ext_end - alloc_end);
+         }
+ 
+-        st.allocs.insert(alloc_addr, byte_size);
++        st.allocs.insert(
++            alloc_addr,
++            MockAllocation {
++                size: byte_size,
++                owner: Some(self.fd),
++            },
++        );
+         st.stats.ddr_alloc_count += 1;
+         Ok(alloc_addr)
+     }
+ 
+     fn free_ddr(&self, phy_addr: u64) -> Result<()> {
+         let mut st = self.state.lock().expect("mock lock");
+-        let Some(&size) = st.allocs.get(&phy_addr) else {
++        let Some(alloc) = st
++            .allocs
++            .get(&phy_addr)
++            .filter(|a| a.owner == Some(self.fd))
++        else {
+             return Err(IoctlError::NotAllocated { addr: phy_addr });
+         };
++        let size = alloc.size;
+         if self.strict_dma {
+             assert!(
+                 !st.registered
+@@ -691,31 +825,7 @@ impl AriesDevice for MockDevice {
+                 return Err(mock_errno("FREE_NPU_DDR", libc::EIO));
+             }
+         }
+-        st.allocs.remove(&phy_addr);
+-
+-        let mut new_start = phy_addr;
+-        let mut new_len = size;
+-
+-        // Coalesce with preceding extent in same bank
+-        if let Some((&prev_start, &prev_len)) = st.free_extents.range(..new_start).next_back()
+-            && prev_start + prev_len == new_start
+-            && (prev_start / ARIES_DRAM_BANK_SIZE) == (new_start / ARIES_DRAM_BANK_SIZE)
+-        {
+-            st.free_extents.remove(&prev_start);
+-            new_start = prev_start;
+-            new_len += prev_len;
+-        }
+-        // Coalesce with following extent in same bank
+-        let end = new_start + new_len;
+-        if let Some(&next_len) = st.free_extents.get(&end)
+-            && (end / ARIES_DRAM_BANK_SIZE) == (new_start / ARIES_DRAM_BANK_SIZE)
+-        {
+-            st.free_extents.remove(&end);
+-            new_len += next_len;
+-        }
+-
+-        st.free_extents.insert(new_start, new_len);
+-        st.stats.ddr_free_count += 1;
++        st.release_ddr(phy_addr);
+         Ok(())
+     }
+ 
+@@ -763,7 +873,7 @@ impl AriesDevice for MockDevice {
+             assert!(
+                 !st.registered
+                     .iter()
+-                    .any(|(&p, r)| ptr < p + r.size && p < ptr + size as u64),
++                    .any(|(&(_, p), r)| ptr < p + r.size && p < ptr + size as u64),
+                 "host storage released while DMA registration is live"
+             );
+             st.stats.dma_host_releases += 1;
+@@ -937,7 +1047,12 @@ impl AriesDevice for MockDevice {
+ 
+     fn process_snapshots(&self) -> Result<Vec<ProcessInfo>> {
+         let st = self.state.lock().expect("mock lock");
+-        let used: u64 = st.allocs.values().copied().sum();
++        let used: u64 = st
++            .allocs
++            .values()
++            .filter(|a| a.owner.is_some())
++            .map(|a| a.size)
++            .sum();
+         Ok(vec![ProcessInfo {
+             pid: std::process::id() as libc::c_int,
+             count: (st.stats.infer_count + st.stats.cq_infer_count) as libc::c_int,
+@@ -973,6 +1088,29 @@ impl AriesDevice for MockDevice {
+ mod dma_tests {
+     use super::*;
+ 
++    #[test]
++    fn strict_peer_has_independent_ownership_and_clean_close_reclaims_ddr() {
++        let a = MockDevice::with_strict_dma();
++        let b = a.open_peer();
++        let data = [1u8; 64];
++        let ptr = data.as_ptr() as u64;
++        let dir = DmaDirection::ToDevice;
++        let addr = b.alloc_ddr(4096, 12, None).unwrap();
++        b.dma_pin(ptr, 64, dir).unwrap();
++        assert!(a.dma_unpin(ptr, 64, dir).is_err());
++        assert!(a.dma_write_pinned(addr, ptr, 0, &data).is_err());
++        assert!(a.free_ddr(addr).is_err());
++        b.dma_write_pinned(addr, ptr, 0, &data).unwrap();
++        assert_eq!(a.fast_info().unwrap().unwrap().active_fds, 2);
++        drop(b);
++        a.dma_host_release(ptr, 64);
++        let info = a.fast_info().unwrap().unwrap();
++        assert_eq!(info.active_fds, 1);
++        assert_eq!(info.ddr_free_bytes, info.ddr_total_bytes);
++        assert_eq!(a.dma_hold().ddr_blocks, 0);
++        assert_eq!(a.dma_hold().mappings, 0);
++    }
++
+     #[test]
+     fn dead_dma_rejects_free_of_both_failed_and_idle_registrations() {
+         let buffers = [[1u8; 64], [2u8; 64]];
+diff --git a/crates/aries-rt/Cargo.toml b/crates/aries-rt/Cargo.toml
+index 67cf73c..bf255bc 100644
+--- a/crates/aries-rt/Cargo.toml
++++ b/crates/aries-rt/Cargo.toml
+@@ -18,3 +18,7 @@ thiserror.workspace = true
+ 
+ [lints]
+ workspace = true
++
++[[example]]
++name = "dma_hold"
++test = true
+diff --git a/crates/aries-rt/examples/dma_hold.rs b/crates/aries-rt/examples/dma_hold.rs
+new file mode 100644
+index 0000000..0d76445
+--- /dev/null
++++ b/crates/aries-rt/examples/dma_hold.rs
+@@ -0,0 +1,308 @@
++// Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
++// SPDX-License-Identifier: Apache-2.0
++//! One-shot, supervised test. Use --mock or test/dma-fault-inject/run_dma_hold.sh in aries-open-suite.
++
++use aries_ioctl::{
++    ARIES_DRAM_BANK_SIZE, ARIES_DRAM_BASE_ADDR, ARIES_OPEN_FAST_ABI_VERSION, AriesDevice,
++    DmaDirection, FastInfo, MockDevice,
++};
++use aries_rt::{DdrAllocation, DdrKeepSwitch, PinnedHostBuffer, RuntimeError};
++use std::io::Write;
++use std::sync::Arc;
++
++type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
++const PAGE: usize = 4096;
++const A_BYTES: u64 = PAGE as u64;
++const B_BYTES: u64 = 2 * A_BYTES;
++const READY: &str = "READY dma_hold warmup=4096 armed=0";
++
++trait TestFd: AriesDevice + Sized + 'static {
++    fn reopen(&self) -> Result<Self>;
++    fn hold(&self) -> Result<String>;
++    fn remaining(&self) -> Result<u32>;
++    fn wait_for_arm(&self) -> Result<()>;
++    fn releases(&self) -> u64;
++}
++
++#[cfg(target_os = "linux")]
++impl TestFd for aries_ioctl::LinuxDevice {
++    fn reopen(&self) -> Result<Self> {
++        Ok(Self::open(self.path(), false)?)
++    }
++
++    fn hold(&self) -> Result<String> {
++        Ok(std::fs::read_to_string("/sys/class/aries/aries0/dma_hold")?
++            .trim_end()
++            .into())
++    }
++
++    fn remaining(&self) -> Result<u32> {
++        let count = std::fs::read_to_string("/sys/module/aries_open/parameters/fail_dma_stops")?;
++        Ok(count.trim().parse()?)
++    }
++
++    fn wait_for_arm(&self) -> Result<()> {
++        let start = std::time::Instant::now();
++        while self.remaining()? == 0 {
++            if start.elapsed().as_secs() >= 15 {
++                return Err("timed out waiting for runner".into());
++            }
++            std::thread::sleep(std::time::Duration::from_millis(20));
++        }
++        Ok(())
++    }
++
++    fn releases(&self) -> u64 {
++        self.dma_host_releases()
++    }
++}
++
++impl TestFd for MockDevice {
++    fn reopen(&self) -> Result<Self> {
++        Ok(self.open_peer())
++    }
++
++    fn hold(&self) -> Result<String> {
++        let s = self.dma_hold();
++        Ok(snapshot(
++            s.dead,
++            s.mappings,
++            s.ddr_blocks,
++            s.ddr_bytes,
++            &s.bank_avail,
++        ))
++    }
++
++    fn remaining(&self) -> Result<u32> {
++        Ok(u32::from(self.dma_hold().armed))
++    }
++
++    fn wait_for_arm(&self) -> Result<()> {
++        self.fail_next_dma_stop();
++        Ok(())
++    }
++
++    fn releases(&self) -> u64 {
++        self.stats().dma_host_releases
++    }
++}
++
++// Match the entire read-only attribute, including every bank. A verified reset
++// can only be observed in the remove log after this attribute has disappeared.
++fn snapshot(dead: bool, mappings: usize, blocks: usize, bytes: u64, banks: &[u64]) -> String {
++    let bit = u8::from(dead);
++    let avail = banks
++        .iter()
++        .map(u64::to_string)
++        .collect::<Vec<_>>()
++        .join(",");
++    format!(
++        "dma_dead={bit} dma_quarantined={bit} dma_reset_verified=0 dma_mappings={mappings} ddr_blocks={blocks} ddr_bytes={bytes} bank_avail={avail}"
++    )
++}
++
++fn fast(fd: &impl TestFd) -> Result<FastInfo> {
++    Ok(fd.fast_info()?.ok_or("FAST_INFO unavailable")?)
++}
++
++fn check(fd: &impl TestFd, stage: &str, fds: u32, banks: &[u64], expected: String) -> Result<()> {
++    let info = fast(fd)?;
++    let actual = fd.hold()?;
++    if info.abi_version != ARIES_OPEN_FAST_ABI_VERSION
++        || info.active_fds != fds
++        || info.monitor_fds != 0
++        || info.ddr_banks as usize != banks.len()
++        || info.ddr_total_bytes != banks.len() as u64 * ARIES_DRAM_BANK_SIZE
++        || info.ddr_free_bytes != banks.iter().sum::<u64>()
++        || actual != expected
++    {
++        return Err(
++            format!("{stage}: expected fds={fds} {expected}, got {info:?} {actual}").into(),
++        );
++    }
++    println!("OK {stage} fds={fds} free={} {actual}", info.ddr_free_bytes);
++    Ok(())
++}
++
++fn pin(fd: Arc<impl TestFd>) -> Result<PinnedHostBuffer> {
++    let buf = PinnedHostBuffer::new(fd, PAGE, DmaDirection::Bidirectional)?;
++    if !buf.is_pinned() || buf.pinned_chunk_count() != 1 {
++        return Err("need one real DMA registration per fd".into());
++    }
++    Ok(buf)
++}
++
++fn expect_eio(op: &str, result: aries_rt::Result<()>) -> Result<()> {
++    match result {
++        Err(RuntimeError::Ioctl(e)) if e.is_eio() && e.dma_uncertain() => {
++            println!("OK {op} EIO");
++            Ok(())
++        }
++        other => Err(format!("{op}: expected EIO, got {other:?}").into()),
++    }
++}
++
++fn run(first: impl TestFd) -> Result<()> {
++    let a = Arc::new(first);
++    let count = fast(&*a)?.ddr_banks;
++    if !(1..=8).contains(&count) || a.remaining()? != 0 {
++        return Err("bad DDR bank count or injection already armed".into());
++    }
++    let mut banks = vec![ARIES_DRAM_BANK_SIZE; count as usize];
++    check(&*a, "idle", 1, &banks, snapshot(false, 0, 0, 0, &banks))?;
++    let b = Arc::new(a.reopen()?);
++    // Calibrate the release callback before trusting a zero delta. No DMA job.
++    drop(pin(a.clone())?);
++    let baseline = (a.releases(), b.releases());
++    if baseline.0 != 1 {
++        return Err("no host release on clean control drop".into());
++    }
++    let keep = DdrKeepSwitch::new();
++    let mut tx = pin(a.clone())?.with_keep_switch(keep.clone());
++    let mut peer = pin(b.clone())?;
++    let mut ddr = DdrAllocation::alloc(a.clone(), A_BYTES, 12, None)?;
++    ddr.attach_keep_switch(keep.clone());
++    let other = b.alloc_ddr(B_BYTES, 12, None)?;
++    if ddr.phy_addr() != ARIES_DRAM_BASE_ADDR || other != ARIES_DRAM_BASE_ADDR + A_BYTES {
++        return Err("unexpected placement on an idle card".into());
++    }
++    banks[0] -= A_BYTES + B_BYTES;
++    let live = snapshot(false, 0, 0, 0, &banks);
++    check(&*b, "registered", 2, &banks, live.clone())?;
++    tx.as_mut_slice().fill(0x5a);
++    tx.write_to_npu(ddr.phy_addr(), PAGE)?;
++    if a.remaining()? != 0 {
++        return Err("armed before READY".into());
++    }
++    println!("{READY}");
++    std::io::stdout().flush()?;
++    a.wait_for_arm()?;
++    check(&*a, "armed", 2, &banks, live)?;
++    if a.remaining()? != 1 {
++        return Err("runner must arm exactly one stop".into());
++    }
++    expect_eio("A transfer", tx.write_to_npu(ddr.phy_addr(), PAGE))?;
++    std::io::stdout().flush()?; // Let the live runner sample PCI_COMMAND immediately.
++    if a.remaining()? != 0
++        || !keep.dma_uncertain()
++        || !keep.is_set()
++        || tx.is_pinned()
++        || tx.pinned_chunk_count() != 1
++    {
++        return Err("injection unconsumed or A still reusable".into());
++    }
++    check(&*a, "stopped", 2, &banks, snapshot(true, 0, 0, 0, &banks))?;
++    expect_eio("B DMA_FREE", peer.try_unpin())?;
++    if peer.is_pinned() || peer.pinned_chunk_count() != 1 {
++        return Err("B still reusable after failed DMA_FREE".into());
++    }
++    // A distinct, valid span. Keep an unexpected successful pin until exit.
++    let probe = Box::new([0u8; PAGE]);
++    let alloc = b.dma_pin(probe.as_ptr() as u64, A_BYTES, DmaDirection::ToDevice);
++    if alloc.is_ok() {
++        std::mem::forget(probe);
++    }
++    expect_eio("B DMA_ALLOC", alloc.map_err(Into::into))?;
++    expect_eio(
++        "B DDR_ALLOC",
++        b.alloc_ddr(A_BYTES, 12, None)
++            .map(|_| ())
++            .map_err(Into::into),
++    )?;
++    expect_eio("B DDR_FREE", b.free_ddr(other).map_err(Into::into))?;
++
++    drop((peer, tx, ddr));
++    if (a.releases(), b.releases()) != baseline {
++        return Err("runtime returned uncertain host storage to allocator".into());
++    }
++    println!("OK runtime cleanup_only=2 host_release_delta=0");
++    check(
++        &*a,
++        "before-close",
++        2,
++        &banks,
++        snapshot(true, 1, 0, 0, &banks),
++    )?;
++    drop(b);
++    let held = snapshot(true, 1, 1, B_BYTES, &banks);
++    check(&*a, "close-B", 1, &banks, held.clone())?;
++    let fresh = a.reopen()?;
++    check(&fresh, "reopen", 2, &banks, held)?;
++    drop(a);
++    check(
++        &fresh,
++        "close-A",
++        1,
++        &banks,
++        snapshot(true, 2, 2, A_BYTES + B_BYTES, &banks),
++    )?;
++    drop(fresh);
++    println!("PASS dma_hold");
++    Ok(())
++}
++
++fn main() -> Result<()> {
++    let args: Vec<_> = std::env::args().skip(1).collect();
++    match args.as_slice() {
++        [arg] if arg == "--mock" => run(MockDevice::with_strict_dma()),
++        #[cfg(target_os = "linux")]
++        [arg] if arg == "/dev/aries0" => run(aries_ioctl::LinuxDevice::open(arg, false)?),
++        _ => Err("use dma_hold --mock or the supervised runner".into()),
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn strict_two_fd_hold_and_reopen() {
++        run(MockDevice::with_strict_dma()).unwrap();
++    }
++
++    #[test]
++    fn refuse_prearmed_or_busy_card() {
++        let dev = MockDevice::with_strict_dma();
++        assert!(run(dev.open_peer()).is_err());
++        assert_eq!(dev.stats().dma_pin_attempts, 0);
++        dev.fail_next_dma_stop();
++        assert!(run(dev).is_err());
++    }
++
++    #[test]
++    fn reject_success_and_other_uncertain_errors() {
++        assert!(expect_eio("DMA_FREE", Ok(())).is_err());
++        assert!(
++            expect_eio(
++                "DMA_FREE",
++                Err(aries_ioctl::IoctlError::DeviceRemoved.into())
++            )
++            .is_err()
++        );
++    }
++
++    #[test]
++    fn clean_buffer_drop_is_observable() {
++        let dev = Arc::new(MockDevice::with_strict_dma());
++        drop(pin(dev.clone()).unwrap());
++        assert_eq!(dev.releases(), 1);
++    }
++
++    #[test]
++    fn equal_totals_do_not_hide_wrong_bank() {
++        let dev = MockDevice::with_strict_dma();
++        dev.alloc_ddr(A_BYTES, 12, None).unwrap();
++        let mut banks = dev.dma_hold().bank_avail;
++        banks.swap(0, 1);
++        assert!(
++            check(
++                &dev,
++                "wrong-bank",
++                1,
++                &banks,
++                snapshot(false, 0, 0, 0, &banks)
++            )
++            .is_err()
++        );
++    }
++}
