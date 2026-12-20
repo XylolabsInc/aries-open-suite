@@ -2,21 +2,22 @@
 # Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 
 CARGO ?= cargo
+PREFIX ?= $(HOME)/.local
 KDIR ?= /lib/modules/$(shell uname -r)/build
 
-DRIVER_NAME := $(shell awk -F= '/^PACKAGE_NAME=/{gsub(/"/, "", $$2); print $$2}' driver/dkms.conf 2>/dev/null)
-DRIVER_VER  := $(shell awk -F= '/^PACKAGE_VERSION=/{gsub(/"/, "", $$2); print $$2}' driver/dkms.conf 2>/dev/null)
-
-.PHONY: help init update build build-all build-driver install-driver build-runtime build-compiler test check clean
+.PHONY: help init update build build-all install build-driver install-driver build-runtime build-compiler doctor quickstart test check clean
 
 help:
 	@echo "aries-open-suite targets:"
 	@echo "  make init             Initialize and check out driver, runtime, and compiler submodules"
 	@echo "  make update           Pull latest main commits for all submodules"
+	@echo "  make install          Build and install aries-rt and mxcc into PREFIX/bin ($(PREFIX)/bin)"
 	@echo "  make build            Build runtime (aries-rt) and compiler (mxcc) in release mode"
 	@echo "  make build-all        Build Linux PCIe kernel module, runtime, and compiler"
 	@echo "  make build-driver     Build aries_open.ko against KDIR=$(KDIR)"
-	@echo "  make install-driver   Install aries-open-driver via DKMS and udev rules (requires sudo)"
+	@echo "  make install-driver   Install aries-open-driver via DKMS, udev, and modprobe (requires sudo)"
+	@echo "  make doctor           Check toolchain, binaries, driver, /dev/aries0, and mock device"
+	@echo "  make quickstart       Run mock runtime self-test and compiler ONNX-to-MXQ smoke"
 	@echo "  make build-runtime    Build runtime/ (aries-rt CLI and libaries_open_rt)"
 	@echo "  make build-compiler   Build compiler/ (mxcc CLI)"
 	@echo "  make test             Run release unit and integration tests for runtime and compiler"
@@ -29,6 +30,9 @@ init:
 update:
 	git submodule update --remote --merge
 
+install:
+	bash scripts/install.sh --prefix "$(PREFIX)"
+
 build: build-runtime build-compiler
 
 build-all: build-driver build-runtime build-compiler
@@ -37,23 +41,32 @@ build-driver:
 	$(MAKE) -C driver KDIR="$(KDIR)"
 
 install-driver:
-	@test -n "$(DRIVER_NAME)" -a -n "$(DRIVER_VER)" || { echo "Run 'make init' first so driver/dkms.conf exists."; exit 1; }
-	sudo rm -rf "/usr/src/$(DRIVER_NAME)-$(DRIVER_VER)"
-	sudo cp -r driver "/usr/src/$(DRIVER_NAME)-$(DRIVER_VER)"
-	sudo rm -rf "/usr/src/$(DRIVER_NAME)-$(DRIVER_VER)/.git"
-	sudo dkms remove -m "$(DRIVER_NAME)" -v "$(DRIVER_VER)" --all 2>/dev/null || true
-	sudo dkms add -m "$(DRIVER_NAME)" -v "$(DRIVER_VER)"
-	sudo dkms build -m "$(DRIVER_NAME)" -v "$(DRIVER_VER)"
-	sudo dkms install -m "$(DRIVER_NAME)" -v "$(DRIVER_VER)"
-	sudo cp driver/60-aries-open.rules /etc/udev/rules.d/
-	sudo udevadm control --reload-rules
-	sudo modprobe aries_open
+	@test -f driver/install.sh || { echo "Run 'make init' first so driver/ is checked out."; exit 1; }
+	sudo bash driver/install.sh
 
 build-runtime:
 	$(CARGO) build --release --manifest-path runtime/Cargo.toml
 
 build-compiler:
 	$(CARGO) build --release --manifest-path compiler/Cargo.toml
+
+doctor:
+	@echo "=== Toolchain ==="
+	@rustc --version 2>/dev/null || echo "rustc: missing"
+	@cargo --version 2>/dev/null || echo "cargo: missing"
+	@echo "=== Installed binaries ==="
+	@command -v aries-rt || ls -l "$(PREFIX)/bin/aries-rt" runtime/target/release/aries-rt 2>/dev/null || echo "aries-rt: not built"
+	@command -v mxcc || ls -l "$(PREFIX)/bin/mxcc" compiler/target/release/mxcc 2>/dev/null || echo "mxcc: not built"
+	@echo "=== Driver and device ==="
+	@if [ -x driver/install.sh ]; then bash driver/install.sh --status; else echo "driver/: run make init"; fi
+	@echo "=== Runtime mock check ==="
+	@if command -v aries-rt >/dev/null 2>&1; then aries-rt info --mock; elif [ -x "$(PREFIX)/bin/aries-rt" ]; then "$(PREFIX)/bin/aries-rt" info --mock; elif [ -x runtime/target/release/aries-rt ]; then ./runtime/target/release/aries-rt info --mock; fi
+
+quickstart:
+	@RT=$$(command -v aries-rt || echo "$(PREFIX)/bin/aries-rt"); \
+	if [ ! -x "$$RT" ]; then RT=./runtime/target/release/aries-rt; fi; \
+	"$$RT" selftest --mock
+	MXCC=$$(command -v mxcc || echo "$(PREFIX)/bin/mxcc") bash compiler/scripts/quickstart.sh linear
 
 test:
 	$(CARGO) test --workspace --release --manifest-path runtime/Cargo.toml
