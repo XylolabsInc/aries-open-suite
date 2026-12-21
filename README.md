@@ -55,8 +55,7 @@ lines of the tests are `ALL SELFTEST CHECKS PASSED.` and
 - `--with-ffi` also installs `libaries_open_rt` and its header.
 - `--skip-test` skips both tests.
 - `--prebuilt` downloads the Linux x86-64 binaries from the latest GitHub
-  releases instead of building. Those releases (v0.1.0, 2026-12-18) are older
-  than the pinned submodules and lack newer commands such as `pack-onnx`.
+  releases (v0.1.1) instead of building.
 
 On a host with the card, install the driver once all programs using the card
 have stopped, then add yourself to the `render` group and log in again:
