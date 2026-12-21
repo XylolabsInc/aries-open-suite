@@ -77,7 +77,7 @@ aries-rt pack-onnx conv.mxqpack --cpu-sim   # first line: PackOnnx synthetic_con
 On a host with the card, stop every program using it, install the driver,
 join the `render` group and log in again. The driver build needs the running
 kernel's headers and `dkms` (see the
-[driver README](https://github.com/XylolabsInc/aries-open-driver)).
+[driver README](https://github.com/XylolabsInc/aries-open-driver#quickstart-for-agents)).
 `run-hf.sh` downloads a 2.4 GB Qwen3-1.7B bundle from Hugging Face.
 
 ```sh
