@@ -5,7 +5,7 @@ CARGO ?= cargo
 PREFIX ?= $(HOME)/.local
 KDIR ?= /lib/modules/$(shell uname -r)/build
 
-.PHONY: help init update build build-all install build-driver install-driver build-runtime build-compiler doctor quickstart test check clean
+.PHONY: help init update build build-all install build-driver install-driver build-runtime build-compiler doctor quickstart check-versions test check clean
 
 help:
 	@echo "aries-open-suite targets:"
@@ -20,7 +20,8 @@ help:
 	@echo "  make quickstart       Run mock runtime self-test and compiler ONNX-to-MXQ smoke"
 	@echo "  make build-runtime    Build runtime/ (aries-rt CLI and libaries_open_rt)"
 	@echo "  make build-compiler   Build compiler/ (mxcc CLI)"
-	@echo "  make test             Run release unit and integration tests for runtime and compiler"
+	@echo "  make check-versions   Check that the runtime mock driver version matches the driver MODULE_VERSION"
+	@echo "  make test             Run check-versions and the release tests for runtime and compiler"
 	@echo "  make check            Run clippy across runtime and compiler workspaces"
 	@echo "  make clean            Clean build outputs in driver, runtime, and compiler"
 
@@ -68,7 +69,10 @@ quickstart:
 	"$$RT" selftest --mock
 	MXCC=$$(command -v mxcc || echo "$(PREFIX)/bin/mxcc") bash compiler/scripts/quickstart.sh linear
 
-test:
+check-versions:
+	bash scripts/check-versions.sh
+
+test: check-versions
 	$(CARGO) test --workspace --release --manifest-path runtime/Cargo.toml
 	$(CARGO) test --workspace --release --manifest-path compiler/Cargo.toml
 

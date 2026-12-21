@@ -132,7 +132,8 @@ covers compiling your own.
 | `make install-driver` | Install the driver with DKMS and load it (uses `sudo`) |
 | `make quickstart` | Run the mock self-test and the compiler smoke test |
 | `make doctor` | Print toolchain, binary, driver and device status |
-| `make test` | Run the runtime and compiler test suites |
+| `make check-versions` | Check that the runtime's mock driver version matches the driver's `MODULE_VERSION` |
+| `make test` | Run `check-versions`, then the runtime and compiler test suites |
 | `make check` | Run Clippy on both workspaces |
 | `make update` | Move the submodules to their latest `main` |
 
