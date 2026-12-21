@@ -46,10 +46,10 @@ install-driver:
 	sudo bash driver/install.sh
 
 build-runtime:
-	$(CARGO) build --release --manifest-path runtime/Cargo.toml
+	$(CARGO) build --locked --release --manifest-path runtime/Cargo.toml
 
 build-compiler:
-	$(CARGO) build --release --manifest-path compiler/Cargo.toml
+	$(CARGO) build --locked --release --manifest-path compiler/Cargo.toml
 
 doctor:
 	@echo "=== Toolchain ==="
@@ -73,12 +73,12 @@ check-versions:
 	bash scripts/check-versions.sh
 
 test: check-versions
-	$(CARGO) test --workspace --release --manifest-path runtime/Cargo.toml
-	$(CARGO) test --workspace --release --manifest-path compiler/Cargo.toml
+	$(CARGO) test --locked --workspace --release --manifest-path runtime/Cargo.toml
+	$(CARGO) test --locked --workspace --release --manifest-path compiler/Cargo.toml
 
 check:
-	$(CARGO) clippy --workspace --all-targets --manifest-path runtime/Cargo.toml -- -D warnings
-	$(CARGO) clippy --workspace --all-targets --manifest-path compiler/Cargo.toml -- -D warnings
+	$(CARGO) clippy --locked --workspace --all-targets --manifest-path runtime/Cargo.toml -- -D warnings
+	$(CARGO) clippy --locked --workspace --all-targets --manifest-path compiler/Cargo.toml -- -D warnings
 
 clean:
 	$(CARGO) clean --manifest-path runtime/Cargo.toml
