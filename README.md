@@ -35,23 +35,23 @@ host:
 
 ```sh
 uname -s                  # Linux or Darwin (the driver needs Linux 5.15 to 7.0)
-rustc --version           # rustc 1.98.0 or newer (rust-version in compiler/Cargo.toml)
+rustc --version           # rustc 1.98.0 or newer (compiler/Cargo.toml; the runtime needs 1.89)
 command -v git make cc    # three paths
 df -Pk . | awk 'NR==2 {print ($4 >= 3145728) ? "disk-ok" : "need 3 GiB"}'   # disk-ok
 cat /sys/module/aries_open/version   # needs the device: 1.15.0-open2 once the driver is loaded
 ```
 
-Clone release `v0.1.1` with its pinned submodules and build `aries-rt` and
+Clone release `v0.1.2` with its pinned submodules and build `aries-rt` and
 `mxcc` into a fresh prefix:
 
 ```sh
-git clone --branch v0.1.1 --depth 1 --recurse-submodules --shallow-submodules https://github.com/XylolabsInc/aries-open-suite.git
+git clone --branch v0.1.2 --depth 1 --recurse-submodules --shallow-submodules https://github.com/XylolabsInc/aries-open-suite.git
 cd aries-open-suite
-git submodule status      # 11dfa21... compiler, 0b4608b... driver, c21a8f3... runtime
+git submodule status      # compiler, driver and runtime; no line starts with - or +
 prefix=$(mktemp -d "${TMPDIR:-/tmp}/aries-open-suite.XXXXXX")
 ./scripts/install.sh --prefix "$prefix" --skip-test   # prints aries-open-suite installed under <prefix>/bin (aries-rt, mxcc).
-"$prefix/bin/aries-rt" --version   # aries-rt 0.1.1
-"$prefix/bin/mxcc" --version       # mxcc 0.1.1
+"$prefix/bin/aries-rt" --version   # aries-rt 0.1.2
+"$prefix/bin/mxcc" --version       # mxcc 0.1.2
 ```
 
 Smoke test, no device (the runtime's mock self-test, then the compiler's
