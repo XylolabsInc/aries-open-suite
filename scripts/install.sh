@@ -82,7 +82,7 @@ install_prebuilt_repo() {
     local bin_name="$2"
     local base_url="https://github.com/XylolabsInc/$repo/releases/latest/download"
     local tmp
-    tmp=$(mktemp -d /tmp/aries-suite-install.XXXXXX)
+    tmp=$(mktemp -d "${TMPDIR:-/tmp}/aries-suite-install.XXXXXX")
     TMP_DIRS+=("$tmp")
     echo "Downloading $base_url/$archive..."
     curl -fsSL "$base_url/$archive" -o "$tmp/$archive"
@@ -120,7 +120,7 @@ if [[ $PREBUILT -eq 1 ]]; then
 
     if [[ $SKIP_TEST -eq 0 ]]; then
         "$BIN_DIR/aries-rt" selftest --mock
-        WORK=$(mktemp -d /tmp/mxcc-smoke.XXXXXX)
+        WORK=$(mktemp -d "${TMPDIR:-/tmp}/mxcc-smoke.XXXXXX")
         TMP_DIRS+=("$WORK")
         "$BIN_DIR/mxcc" testgen linear -o "$WORK/model.onnx"
         "$BIN_DIR/mxcc" compile "$WORK/model.onnx" -o "$WORK/model.mxq" --weights mse --bits 8 --mode single
