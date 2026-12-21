@@ -28,66 +28,100 @@ benchmark harness and five Hugging Face Kernel Hub packages.
 | `runtime/` | [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime) | `aries-rt` CLI and `libaries_open_rt` C library for `.mxq` and `.mxqpack` models | Apache-2.0 |
 | `compiler/` | [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler) | `mxcc` compiler for ONNX and LLM checkpoints, with an NPU simulator | Apache-2.0 |
 
-## Requirements
+## Quickstart (for agents)
 
-- Git, Bash, Rust 1.98 or newer and a C compiler. The runtime and compiler
-  build on Linux and macOS and can run everything on the host without a card.
-- For the card: an MLA100 in a Linux host (kernel 5.15 to 7.0) with the
-  running kernel's headers, `dkms` and `make`. See the
-  [driver README](https://github.com/XylolabsInc/aries-open-driver#requirements).
-
-## Install
+The runtime and compiler build and run on the host without a card. Check the
+host:
 
 ```sh
-git clone --recurse-submodules https://github.com/XylolabsInc/aries-open-suite.git
+uname -s                  # Linux or Darwin (the driver needs Linux 5.15 to 7.0)
+rustc --version           # rustc 1.98.0 or newer (rust-version in compiler/Cargo.toml)
+command -v git make cc    # three paths
+df -Pk . | awk 'NR==2 {print ($4 >= 3145728) ? "disk-ok" : "need 3 GiB"}'   # disk-ok
+cat /sys/module/aries_open/version   # needs the device: 1.15.0-open2 once the driver is loaded
+```
+
+Clone release `v0.1.1` with its pinned submodules and build `aries-rt` and
+`mxcc` into a fresh prefix:
+
+```sh
+git clone --branch v0.1.1 --depth 1 --recurse-submodules --shallow-submodules https://github.com/XylolabsInc/aries-open-suite.git
 cd aries-open-suite
-./scripts/install.sh
-export PATH="$HOME/.local/bin:$PATH"
+git submodule status      # 11dfa21... compiler, 0b4608b... driver, c21a8f3... runtime
+prefix=$(mktemp -d "${TMPDIR:-/tmp}/aries-open-suite.XXXXXX")
+./scripts/install.sh --prefix "$prefix" --skip-test   # prints aries-open-suite installed under <prefix>/bin (aries-rt, mxcc).
+"$prefix/bin/aries-rt" --version   # aries-rt 0.1.1
+"$prefix/bin/mxcc" --version       # mxcc 0.1.1
 ```
 
-`install.sh` builds `aries-rt` and `mxcc`, copies them to `~/.local/bin`, then
-runs the runtime's mock self-test and the compiler's smoke test. The last
-lines of the tests are `ALL SELFTEST CHECKS PASSED.` and
-`mxcc quickstart PASS (linear)`. Options:
-
-- `--prefix DIR` installs under `DIR` instead of `~/.local`.
-- `--with-driver` also installs the driver (runs `sudo bash driver/install.sh`).
-- `--with-ffi` also installs `libaries_open_rt` and its header.
-- `--skip-test` skips both tests.
-- `--prebuilt` downloads the Linux x86-64 binaries from the latest GitHub
-  releases (v0.1.1) instead of building.
-
-On a host with the card, install the driver once all programs using the card
-have stopped, then add yourself to the `render` group and log in again:
+Smoke test, no device (the runtime's mock self-test, then the compiler's
+smoke test):
 
 ```sh
-make install-driver
-sudo usermod -aG render "$USER"
+PATH="$prefix/bin:$PATH" make quickstart
 ```
 
-## First run
-
-Without a card, compile a test ONNX model and run it on the host simulator:
+Expect exit 0, `ALL SELFTEST CHECKS PASSED.` and, as the last line,
+`mxcc quickstart PASS (linear)`. `make doctor PREFIX="$prefix"` prints the
+toolchain, binary, driver and device status, with or without a card.
+[AGENTS.md](AGENTS.md) maps the repository. To compile an ONNX model to a
+bundle and run it on the host simulator:
 
 ```sh
+export PATH="$prefix/bin:$PATH"
 mxcc testgen conv -o conv.onnx
 mxcc compile-onnx-pack conv.onnx -o conv.mxqpack
-aries-rt pack-onnx conv.mxqpack --cpu-sim
+aries-rt pack-onnx conv.mxqpack --cpu-sim   # first line: PackOnnx synthetic_conv (backend=cpu-sim, ...
 ```
 
-On a host with the card, check the device, then download a Qwen3-1.7B bundle
-(2.4 GB) from Hugging Face and generate text:
+On a host with the card, stop every program using it, install the driver,
+join the `render` group and log in again. The driver build needs the running
+kernel's headers and `dkms` (see the
+[driver README](https://github.com/XylolabsInc/aries-open-driver)).
+`run-hf.sh` downloads a 2.4 GB Qwen3-1.7B bundle from Hugging Face.
 
 ```sh
+# needs the device
+make install-driver
+sudo usermod -aG render "$USER"
 aries-rt info
 aries-rt selftest
 ./runtime/scripts/run-hf.sh --prompt "Hello" --max-tokens 64
 ```
 
+Common failures:
+
+- `error: rustc 1.93.1 is not supported by the following packages:` (any rustc below 1.98) → `rustup update stable`.
+- `Missing cargo (install Rust 1.98+ via rustup, or rerun with --prebuilt on Linux x86_64).` → install Rust with rustup, or on Linux x86-64 add `--prebuilt` to `install.sh`.
+- `Run 'make init' first so driver/ is checked out.` → the clone missed `--recurse-submodules`; run `make init`.
+- `Active client holds /dev/aries0. Stop ARIES clients first.` (needs the device) → stop the processes `sudo fuser /dev/aries*` lists, then rerun `make install-driver`.
+- `failed to unpack package` ... `File exists (os error 17)` → two builds share one `CARGO_HOME` on NFS; give each its own `CARGO_HOME`.
+
+Outputs:
+
+- `aries-rt` and `mxcc`: `$prefix/bin/` (`~/.local/bin` without `--prefix`). `--with-ffi` adds `libaries_open_rt` in `$prefix/lib/` and `aries_open_rt.h` in `$prefix/include/`.
+- Build trees: `runtime/target/` and `compiler/target/`, or one `$CARGO_TARGET_DIR` for both; about 1.1 GiB in total after the release builds.
+- Crate sources: `$CARGO_HOME/registry` (default `~/.cargo`).
+- The compiler smoke test works in a `mktemp -d` directory under `$TMPDIR` and deletes it on exit. `make install-driver` copies the driver to `/usr/src/aries-open-driver-1.15.0` for DKMS.
+
+### Slow start (for humans)
+
+The suite pins the [driver](https://github.com/XylolabsInc/aries-open-driver),
+[runtime](https://github.com/XylolabsInc/aries-open-runtime) and
+[compiler](https://github.com/XylolabsInc/aries-open-compiler) at commits that
+work together. You need Git, Make, Rust 1.98 or newer and a C compiler.
+
+1. `git clone --recurse-submodules` checks out all three; `make init` does it
+   later.
+2. `./scripts/install.sh` builds `aries-rt` and `mxcc` into `~/.local/bin`
+   and runs both smoke tests; `--help` lists its options.
+3. With the card, `make install-driver` installs the driver with DKMS and
+   loads it.
+
 The [runtime README](https://github.com/XylolabsInc/aries-open-runtime#run-a-model)
-covers other models and commands, and the
+covers other models; the
 [compiler README](https://github.com/XylolabsInc/aries-open-compiler#compile-an-onnx-model-for-the-card)
-covers compiling your own ONNX models and LLMs.
+covers compiling your own.
 
 ## Make targets
 
@@ -103,24 +137,6 @@ covers compiling your own ONNX models and LLMs.
 | `make update` | Move the submodules to their latest `main` |
 
 `make help` lists the rest.
-
-## Quickstart for agents
-
-With Git, Bash, Make, Rust 1.98+ and a C compiler, build into a fresh prefix
-and run both smoke tests. No driver, card or download is needed.
-
-```sh
-git clone --recurse-submodules https://github.com/XylolabsInc/aries-open-suite.git && cd aries-open-suite &&
-prefix=$(mktemp -d "${TMPDIR:-/tmp}/aries-open-suite.XXXXXX") &&
-./scripts/install.sh --prefix "$prefix" --skip-test &&
-PATH="$prefix/bin:$PATH" make quickstart
-```
-
-Expect exit 0, `ALL SELFTEST CHECKS PASSED.` and
-`mxcc quickstart PASS (linear)`. Stop on any other exit.
-`test -c /dev/aries0` exits 0 only when the first device node exists.
-`make doctor` prints a status report even when tools are missing. See
-[AGENTS.md](AGENTS.md) for the repository layout.
 
 ## Kernel Hub packages
 
