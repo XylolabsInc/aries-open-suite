@@ -3,57 +3,73 @@
 
 # MLA100 vision benchmark
 
-Compares `aries-open-runtime` (`libaries_open_rt`) against official `qbruntime` on the same MLA100 card at batch 1 with one synchronous request in flight. Each run writes a CSV with latency, FPS (`1000 / median_ms`), ImageNet top-1/top-5 or COCO bbox mAP, `hwmon` temperature/power medians, and artifact hashes.
+`bench` measures ImageNet classification or COCO detection models on one
+MLA100 card with this stack (`--stack ours`, through `libaries_open_rt`) or
+with Mobilint's `qbruntime` (`--stack official`), at batch 1 with one request
+in flight. Each run writes a CSV with median latency, FPS (`1000 / median_ms`),
+top-1 and top-5 accuracy or COCO box mAP, card temperature and power, and
+hashes of every input. `bench report` turns two CSVs into a Markdown
+comparison.
 
-Full manifest schema, preprocessing/postprocessing contracts, metric rules, and multi-mode/COCO commands live in [docs/vision-benchmark.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/vision-benchmark.md).
+The harness does not install packages, download or compile models, switch
+drivers or prepare images. The manifest format, preprocessing contract,
+metric rules and the multi-mode and COCO commands are in
+[docs/vision-benchmark.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/vision-benchmark.md).
 
-## Quick start (`single` mode)
+## Requirements
 
-Initialize suite submodules first. The open path uses Python stdlib only; official runs require `qbruntime` and NumPy. Copy `bench/examples/models.json` and point it at your `.f32` tensors and MXQ files.
+- An MLA100 on Linux. The open stack and the official stack need their own
+  drivers on the same PCI address, so you switch drivers between the two runs.
+- For `--stack ours`: Python 3 (standard library only) and
+  `libaries_open_rt.so`, which `./scripts/install.sh --with-ffi` installs to
+  `~/.local/lib`.
+- For `--stack official`: a Python environment with Mobilint's `qbruntime`
+  and NumPy.
+- A model manifest (start from `bench/examples/models.json`), the ImageNet
+  validation labels and images prepared as raw float32 tensors.
+
+## Compare both stacks in `single` mode
+
+Run from the suite root.
 
 ```sh
 export MODELS=/path/to/models.json
 export TENSORS=/path/to/prepared-tensors
 export IMAGENET_LABELS=/path/to/imagenet-val-labels.txt
 export BDF=0000:01:00.0
-export OPEN_DEVICE=/dev/aries0
-export OFFICIAL_INDEX=0
-export OPEN_PYTHON=python3
 export OFFICIAL_PYTHON=/path/to/python-with-qbruntime
-export OPEN_DRIVER_VERSION=unknown
-export OFFICIAL_DRIVER_VERSION=unknown
 
-# Build and install aries-rt, mxcc, and libaries_open_rt.so into ~/.local
-./scripts/install.sh --with-ffi
-
-# Open stack
-PYTHONDONTWRITEBYTECODE=1 "$OPEN_PYTHON" -m bench run \
+# With aries-open-driver loaded
+python3 -m bench run \
   --models "$MODELS" --stack ours --mode single \
   --tensor-root "$TENSORS" --imagenet-labels "$IMAGENET_LABELS" \
   --library "$HOME/.local/lib/libaries_open_rt.so" \
-  --device "$OPEN_DEVICE" --pci-bdf "$BDF" \
-  --driver aries-open-driver --driver-version "$OPEN_DRIVER_VERSION" \
+  --device /dev/aries0 --pci-bdf "$BDF" \
+  --driver aries-open-driver --driver-version "$(modinfo -F version aries_open)" \
   --driver-git "$(git -C driver rev-parse HEAD)" \
   --runtime-git "$(git -C runtime rev-parse HEAD)" \
   --warmup 20 --iterations 100 --output ours-single.csv
 
-# Switch to the official driver on the same BDF, then run official stack
-PYTHONDONTWRITEBYTECODE=1 "$OFFICIAL_PYTHON" -m bench run \
+# After switching to Mobilint's driver
+"$OFFICIAL_PYTHON" -m bench run \
   --models "$MODELS" --stack official --mode single \
   --tensor-root "$TENSORS" --imagenet-labels "$IMAGENET_LABELS" \
-  --device-index "$OFFICIAL_INDEX" --pci-bdf "$BDF" \
-  --driver official --driver-version "$OFFICIAL_DRIVER_VERSION" \
+  --device-index 0 --pci-bdf "$BDF" \
+  --driver official --driver-version "$(modinfo -F version aries)" \
   --warmup 20 --iterations 100 --output official-single.csv
 
-# Generate paired comparison report
-PYTHONDONTWRITEBYTECODE=1 "$OPEN_PYTHON" -m bench report \
-  ours-single.csv official-single.csv --output comparison.md
+python3 -m bench report ours-single.csv official-single.csv --output comparison.md
 ```
 
-## Hardware-free tests
+`--driver` and `--driver-version` are labels recorded in the CSV. Output files
+must not exist yet.
+
+## Tests
+
+The unit tests need no card:
 
 ```sh
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s bench/tests -t . -v
+python3 -m unittest discover -s bench/tests -t . -v
 ```
 
 ## Trademarks

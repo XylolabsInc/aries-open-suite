@@ -13,7 +13,7 @@ Mobilint ARIES (MLA100) packages for the Hugging Face [Kernel Hub](https://huggi
 
 ## Build and stage
 
-Stage all four packages locally without bytecode files:
+Stage all five packages locally:
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python3 hub/upload.py --dry-run --out /tmp/aries-hub-stage

@@ -17,86 +17,143 @@
   <a href="https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/README.md"><img src="https://img.shields.io/badge/docs-read-007ec6" alt="Documentation"></a>
 </p>
 
-Compile ONNX models with `mxcc` and run them with `aries-rt` on Mobilint ARIES
-(MLA100). The Linux x86_64 installer verifies both release archives, installs the
-binaries in `~/.local/bin`, and runs the mock self-test and a compiler check.
-Use Bash with `curl`, `tar`, `gzip`, `install` and either `sha256sum` or `shasum`.
+An open software stack for the Mobilint ARIES NPU on the MLA100 card: a Linux
+driver, a runtime and a compiler, pinned here as submodules at commits that
+work together. This repository also holds the stack-wide docs, a vision
+benchmark harness and five Hugging Face Kernel Hub packages.
 
-```bash
-(set -o pipefail && curl -fsSL https://raw.githubusercontent.com/XylolabsInc/aries-open-suite/main/scripts/install.sh | bash -s -- --prebuilt) &&
-export PATH="$HOME/.local/bin:$PATH" &&
-aries-rt info --mock --json
-```
-
-The JSON should report `"backend": "mock-aries-mla100"`. For a source build
-with pinned versions, see [Quickstart for agents](#quickstart-for-agents).
-
-[Hugging Face collection](https://huggingface.co/collections/Xylolabs/mobilint-npu-6b21e5f45f42de7cebea5038) · [Xylolabs](https://xylolabs.com)
-
-## Submodules
-
-| Path | Repository | Role | License |
+| Path | Repository | Contents | License |
 | --- | --- | --- | --- |
-| `driver/` | [aries-open-driver](https://github.com/XylolabsInc/aries-open-driver) | Linux PCIe kernel module (`aries_open.ko`, derived from Mobilint `aries-driver 1.15` + `FAST_ABI v1`, `hwmon`, DKMS; C) | GPL-2.0-only |
-| `runtime/` | [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime) | Pure-Rust `.mxq` v7/v8 and `.mxqpack` (`MXQP` v1/v2) runtime (`aries-rt` CLI, `libaries_open_rt` C ABI, mock device) | Apache-2.0 |
-| `compiler/` | [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler) | ONNX-to-MXQ and LLM compiler (`mxcc`), 64-bit ARIES ISA codec, INT8/INT4 quantizers, host simulator (Rust) | Apache-2.0 |
+| `driver/` | [aries-open-driver](https://github.com/XylolabsInc/aries-open-driver) | Linux PCIe driver `aries_open.ko`, installed with DKMS | GPL-2.0-only |
+| `runtime/` | [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime) | `aries-rt` CLI and `libaries_open_rt` C library for `.mxq` and `.mxqpack` models | Apache-2.0 |
+| `compiler/` | [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler) | `mxcc` compiler for ONNX and LLM checkpoints, with an NPU simulator | Apache-2.0 |
 
-## Quickstart for agents
+## Requirements
 
-Use Git, Bash, GNU Make, a C toolchain and Rust 1.98+ with Cargo.
-Run in a directory where Git can create a fresh checkout.
+- Git, Bash, Rust 1.98 or newer and a C compiler. The runtime and compiler
+  build on Linux and macOS and can run everything on the host without a card.
+- For the card: an MLA100 in a Linux host (kernel 5.15 to 7.0) with the
+  running kernel's headers, `dkms` and `make`. See the
+  [driver README](https://github.com/XylolabsInc/aries-open-driver#requirements).
+
+## Install
 
 ```sh
-git clone --recurse-submodules https://github.com/XylolabsInc/aries-open-suite.git && cd aries-open-suite &&
-./scripts/install.sh --prefix "$HOME/.local" --skip-test &&
-PATH="$HOME/.local/bin:$PATH" make quickstart
+git clone --recurse-submodules https://github.com/XylolabsInc/aries-open-suite.git
+cd aries-open-suite
+./scripts/install.sh
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
-The final command runs `aries-rt selftest --mock`, then compiles a generated
-ONNX model and checks its simulated output against FP32. Expect
-`ALL SELFTEST CHECKS PASSED`, `mxcc quickstart PASS (linear)` and exit 0.
-Stop on any nonzero exit. No driver, card or model download is required.
+`install.sh` builds `aries-rt` and `mxcc`, copies them to `~/.local/bin`, then
+runs the runtime's mock self-test and the compiler's smoke test. The last
+lines of the tests are `ALL SELFTEST CHECKS PASSED.` and
+`mxcc quickstart PASS (linear)`. Options:
 
-`test -c /dev/aries0` reports whether the first device node exists (0 present,
-1 absent). The smoke test always uses the mock. `make doctor` prints a status
-report even when tools are missing. See [AGENTS.md](AGENTS.md) for other targets.
+- `--prefix DIR` installs under `DIR` instead of `~/.local`.
+- `--with-driver` also installs the driver (runs `sudo bash driver/install.sh`).
+- `--with-ffi` also installs `libaries_open_rt` and its header.
+- `--skip-test` skips both tests.
+- `--prebuilt` downloads the Linux x86-64 binaries from the latest GitHub
+  releases instead of building. Those releases (v0.1.0, 2026-12-18) are older
+  than the pinned submodules and lack newer commands such as `pack-onnx`.
 
-## Run on an MLA100
-
-From the source checkout on Linux, follow the
-[driver setup](https://github.com/XylolabsInc/aries-open-driver#install-and-start)
-for matching headers and DKMS. Once all clients have stopped, run
-`make install-driver`. With access to `/dev/aries0` and curl or the `hf` CLI,
-download and run the default Qwen3-1.7B pack.
+On a host with the card, install the driver once all programs using the card
+have stopped, then add yourself to the `render` group and log in again:
 
 ```sh
-export PATH="$HOME/.local/bin:$PATH" &&
-aries-rt info && aries-rt selftest &&
+make install-driver
+sudo usermod -aG render "$USER"
+```
+
+## First run
+
+Without a card, compile a test ONNX model and run it on the host simulator:
+
+```sh
+mxcc testgen conv -o conv.onnx
+mxcc compile-onnx-pack conv.onnx -o conv.mxqpack
+aries-rt pack-onnx conv.mxqpack --cpu-sim
+```
+
+On a host with the card, check the device, then download a Qwen3-1.7B bundle
+(2.4 GB) from Hugging Face and generate text:
+
+```sh
+aries-rt info
+aries-rt selftest
 ./runtime/scripts/run-hf.sh --prompt "Hello" --max-tokens 64
 ```
 
-For an ONNX input, see the [compiler examples](https://github.com/XylolabsInc/aries-open-compiler).
+The [runtime README](https://github.com/XylolabsInc/aries-open-runtime#run-a-model)
+covers other models and commands, and the
+[compiler README](https://github.com/XylolabsInc/aries-open-compiler#compile-an-onnx-model-for-the-card)
+covers compiling your own ONNX models and LLMs.
 
-## Kernel Hub
+## Make targets
 
-The packages under [hub/](hub/README.md) are published to the Hugging Face [Kernel Hub](https://huggingface.co/docs/kernels):
+| Target | Effect |
+| --- | --- |
+| `make init` | Check out the submodules |
+| `make install` | Build and install `aries-rt` and `mxcc` (`PREFIX`, default `~/.local`) |
+| `make install-driver` | Install the driver with DKMS and load it (uses `sudo`) |
+| `make quickstart` | Run the mock self-test and the compiler smoke test |
+| `make doctor` | Print toolchain, binary, driver and device status |
+| `make test` | Run the runtime and compiler test suites |
+| `make check` | Run Clippy on both workspaces |
+| `make update` | Move the submodules to their latest `main` |
 
-| Package | Hub repository | Purpose |
+`make help` lists the rest.
+
+## Quickstart for agents
+
+With Git, Bash, Make, Rust 1.98+ and a C compiler, build into a fresh prefix
+and run both smoke tests. No driver, card or download is needed.
+
+```sh
+git clone --recurse-submodules https://github.com/XylolabsInc/aries-open-suite.git && cd aries-open-suite &&
+prefix=$(mktemp -d "${TMPDIR:-/tmp}/aries-open-suite.XXXXXX") &&
+./scripts/install.sh --prefix "$prefix" --skip-test &&
+PATH="$prefix/bin:$PATH" make quickstart
+```
+
+Expect exit 0, `ALL SELFTEST CHECKS PASSED.` and
+`mxcc quickstart PASS (linear)`. Stop on any other exit.
+`test -c /dev/aries0` exits 0 only when the first device node exists.
+`make doctor` prints a status report even when tools are missing. See
+[AGENTS.md](AGENTS.md) for the repository layout.
+
+## Kernel Hub packages
+
+The packages under [hub/](hub/README.md) are published to the Hugging Face
+[Kernel Hub](https://huggingface.co/docs/kernels).
+
+| Package | Hub repository | Contents |
 | --- | --- | --- |
-| [`hub/aries-gemm/`](hub/aries-gemm/CARD.md) | [`Xylolabs/gemm-Mobilint-ARIES`](https://huggingface.co/kernels/Xylolabs/gemm-Mobilint-ARIES) | INT8/INT4 GEMM `.mxq` v7/v8 compiler, ISA rules 1 to 5 validator, and runner (`mxcc sim` / `aries-rt`) |
-| [`hub/aries-fused-mlp/`](hub/aries-fused-mlp/CARD.md) | [`Xylolabs/fused-mlp-Mobilint-ARIES`](https://huggingface.co/kernels/Xylolabs/fused-mlp-Mobilint-ARIES) | Fused 2-layer MLP (`Gemm -> Relu -> Gemm`), `Conv+BN+Act`, and `SwiGLU` compiler and runner |
-| [`hub/aries-hadamard-quant/`](hub/aries-hadamard-quant/CARD.md) | [`Xylolabs/hadamard-quant-Mobilint-ARIES`](https://huggingface.co/kernels/Xylolabs/hadamard-quant-Mobilint-ARIES) | Standalone PyTorch block Hadamard rotation (`M=64`/`128`) and A8/A16/W4/O8/O16 quantizers |
-| [`hub/aries-onnx-pack/`](hub/aries-onnx-pack/CARD.md) | [`Xylolabs/onnx-pack-Mobilint-ARIES`](https://huggingface.co/kernels/Xylolabs/onnx-pack-Mobilint-ARIES) | Multi-input ONNX-to-`.mxqpack` (`onnx_pack_v1`) compiler, bundle inspector, and runner |
-| [`hub/aries-host-simd/`](hub/aries-host-simd/CARD.md) | [Xylolabs/host-simd-Mobilint-ARIES](https://huggingface.co/kernels/Xylolabs/host-simd-Mobilint-ARIES) | Native CPU math, FWHT, grouped-query decode, and the Gated DeltaNet step |
+| [`hub/aries-gemm/`](hub/aries-gemm/CARD.md) | [`Xylolabs/gemm-Mobilint-ARIES`](https://huggingface.co/kernels/Xylolabs/gemm-Mobilint-ARIES) | INT8 and INT4 GEMM compiler, validator and runner |
+| [`hub/aries-fused-mlp/`](hub/aries-fused-mlp/CARD.md) | [`Xylolabs/fused-mlp-Mobilint-ARIES`](https://huggingface.co/kernels/Xylolabs/fused-mlp-Mobilint-ARIES) | Fused MLP, `Conv+BN+Act` and `SwiGLU` compiler and runner |
+| [`hub/aries-hadamard-quant/`](hub/aries-hadamard-quant/CARD.md) | [`Xylolabs/hadamard-quant-Mobilint-ARIES`](https://huggingface.co/kernels/Xylolabs/hadamard-quant-Mobilint-ARIES) | PyTorch block Hadamard rotation and A8, A16, W4, O8 and O16 quantizers |
+| [`hub/aries-onnx-pack/`](hub/aries-onnx-pack/CARD.md) | [`Xylolabs/onnx-pack-Mobilint-ARIES`](https://huggingface.co/kernels/Xylolabs/onnx-pack-Mobilint-ARIES) | ONNX-to-`.mxqpack` compiler, bundle inspector and runner |
+| [`hub/aries-host-simd/`](hub/aries-host-simd/CARD.md) | [`Xylolabs/host-simd-Mobilint-ARIES`](https://huggingface.co/kernels/Xylolabs/host-simd-Mobilint-ARIES) | The runtime's CPU math, FWHT, grouped-query decode and Gated DeltaNet step |
 
 ## Documentation
 
-- [docs/README.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/README.md): full topic map across all four ARIES repositories.
-- [bench/README.md](bench/README.md) and [docs/vision-benchmark.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/vision-benchmark.md): reproducible vision benchmark harness comparing open and official stacks on the same card.
+- [docs/README.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/README.md): index of the docs in all four
+  repositories.
+- [docs/architecture.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/architecture.md) and
+  stack fits together, and what is known about the ARIES hardware.
+  protocols and measured results.
+- [docs/troubleshooting.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/troubleshooting.md): common failures across
+  the stack.
+- [bench/README.md](bench/README.md): the vision benchmark that compares this
+  stack with Mobilint's runtime on the same card.
+  in `npu-benchmarks`.
 
 ## License
 
-Suite `Makefile`, scripts, and docs: [Apache-2.0](LICENSE) ([NOTICE](NOTICE)). Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc. Submodules keep their own licenses (`driver/` GPL-2.0-only; `runtime/` and `compiler/` Apache-2.0).
+The suite's `Makefile`, scripts and docs are [Apache-2.0](LICENSE)
+([NOTICE](NOTICE)). Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc. The
+submodules keep their own licenses.
 
 ## Trademarks
 
