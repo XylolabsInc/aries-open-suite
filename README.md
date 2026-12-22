@@ -165,7 +165,8 @@ covers compiling your own.
 
 LLMs compiled with `mxcc` and run with `aries-rt` on `aries-open-driver`, on one
 MLA100 (firmware 1.2.8, PCIe 4.0 x8, AMD Ryzen 5 9600X host). Batch 1, greedy,
-all eight cores, 128 generated tokens. Power is the whole card.
+all eight cores, prompts of 12 to 128 tokens and 128 generated tokens. Power is
+the average for the whole card.
 
 | Model | Weights and activations | Decode (tok/s) | Card power (W) | Energy (J/token) |
 | --- | --- | ---: | ---: | ---: |
@@ -173,7 +174,7 @@ all eight cores, 128 generated tokens. Power is the whole card.
 | MiniCPM5-1B | W8A16 | 51.94 | 17.75 | 0.342 |
 | Qwen3-1.7B | W8A16 | 29.69 | 23.92 | 0.806 |
 | Gemma-4-E2B-it | W6A16 | 24.01 | 18.00 | 0.750 |
-| Llama-3.2-3B-Instruct | W8A16 | 17.64 | 24.25 | 1.375 |
+| MiniCPM5-2B | W8A16 | 22.47 | 24.01 | 1.069 |
 | Qwen3.5-4B | W4A16, some layers W8 | 16.35 | 23.59 | 1.443 |
 
 The other models and the 43 openpilot graphs are in
