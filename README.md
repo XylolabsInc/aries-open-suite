@@ -178,6 +178,7 @@ The packages under [hub/](hub/README.md) are published to the Hugging Face
 
 - [docs/README.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/README.md): index of the docs in all four
   repositories.
+  works, with diagrams.
 - [docs/architecture.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/architecture.md) and
   stack fits together, and what is known about the ARIES hardware.
   protocols and measured results.
