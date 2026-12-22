@@ -18,7 +18,7 @@ tags:
   <h1>gemm-Mobilint-ARIES</h1>
 </div>
 
-Compile a linear projection to Mobilint ARIES MXQ with INT8 or packed INT4 weights. The package uses [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler/tree/1eeb270) for packing, validation, and ISA simulation.
+Compile a linear projection to Mobilint ARIES MXQ with INT8 or packed INT4 weights. The package uses [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler/tree/v0.1.1) for packing, validation, and ISA simulation.
 
 ## Usage
 

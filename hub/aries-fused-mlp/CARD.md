@@ -18,7 +18,7 @@ tags:
   <h1>fused-mlp-Mobilint-ARIES</h1>
 </div>
 
-Compile an MLP, SwiGLU, or convolution block to Mobilint ARIES MXQ. This package builds the ONNX operators in Python and calls [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler/tree/1eeb270) for fusion and lowering.
+Compile an MLP, SwiGLU, or convolution block to Mobilint ARIES MXQ. This package builds the ONNX operators in Python and calls [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler/tree/v0.1.1) for fusion and lowering.
 
 ## Usage
 
