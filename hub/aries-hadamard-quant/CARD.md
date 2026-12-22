@@ -17,7 +17,7 @@ tags:
   <h1>hadamard-quant-Mobilint-ARIES</h1>
 </div>
 
-Rotate and quantize tensors on the CPU using the conventions in [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime/tree/77856f5). The package includes helpers for activation quantization, INT4 weights, and output dequantization.
+Rotate and quantize tensors on the CPU using the conventions in [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime/tree/v0.1.1). The package includes helpers for activation quantization, INT4 weights, and output dequantization.
 
 ## Usage
 

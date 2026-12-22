@@ -17,7 +17,7 @@ tags:
   <h1>host-simd-Mobilint-ARIES</h1>
 </div>
 
-Run the SIMD tensor operations used by [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime/tree/77856f5) on the CPU. It covers normalization, attention, gated activations, and quantization.
+Run the SIMD tensor operations used by [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime/tree/v0.1.1) on the CPU. It covers normalization, attention, gated activations, and quantization.
 
 ## Usage
 

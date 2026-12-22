@@ -18,7 +18,7 @@ tags:
   <h1>onnx-pack-Mobilint-ARIES</h1>
 </div>
 
-Compile a multi-input ONNX graph into an MXQ pack for Mobilint ARIES. [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler/tree/1eeb270) lowers supported dense layers to MXQ and stores the other supported operators in a host graph plan.
+Compile a multi-input ONNX graph into an MXQ pack for Mobilint ARIES. [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler/tree/v0.1.1) lowers supported dense layers to MXQ and stores the other supported operators in a host graph plan.
 
 ## Usage
 
