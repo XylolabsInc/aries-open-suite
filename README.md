@@ -17,8 +17,6 @@
   <a href="https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/README.md"><img src="https://img.shields.io/badge/docs-read-007ec6" alt="Documentation"></a>
 </p>
 
-> The current runtime is [aries-open-runtime v0.2.1](https://github.com/XylolabsInc/aries-open-runtime/releases/tag/v0.2.1), which checks the card addresses in a model file before loading it. Suite release v0.2.1 still builds runtime 0.1.5, which does not; `./scripts/install.sh --prebuilt` installs the current one.
-
 An open software stack for the Mobilint ARIES NPU on the MLA100 card: a Linux
 driver, a runtime and a compiler, pinned here as submodules at commits that
 work together. This repository also holds the stack-wide docs, a vision
@@ -65,16 +63,16 @@ df -Pk . | awk 'NR==2 {print ($4 >= 3145728) ? "disk-ok" : "need 3 GiB"}'   # di
 cat /sys/module/aries_open/version   # needs the device: 1.15.0-open2 once the driver is loaded
 ```
 
-Clone release `v0.2.1` with its pinned submodules and build `aries-rt` and
+Clone release `v0.2.2` with its pinned submodules and build `aries-rt` and
 `mxcc` into a fresh prefix:
 
 ```sh
-git clone --branch v0.2.1 --depth 1 --recurse-submodules --shallow-submodules https://github.com/XylolabsInc/aries-open-suite.git
+git clone --branch v0.2.2 --depth 1 --recurse-submodules --shallow-submodules https://github.com/XylolabsInc/aries-open-suite.git
 cd aries-open-suite
 git submodule status      # compiler, driver and runtime; no line starts with - or +
 prefix=$(mktemp -d "${TMPDIR:-/tmp}/aries-open-suite.XXXXXX")
 ./scripts/install.sh --prefix "$prefix" --skip-test   # prints aries-open-suite installed under <prefix>/bin (aries-rt, mxcc).
-"$prefix/bin/aries-rt" --version   # aries-rt 0.1.5
+"$prefix/bin/aries-rt" --version   # aries-rt 0.3.0 and the commit
 "$prefix/bin/mxcc" --version       # mxcc 0.2.0
 ```
 
