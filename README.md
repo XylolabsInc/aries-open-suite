@@ -166,16 +166,16 @@ covers compiling your own.
 LLMs compiled with `mxcc` and run with `aries-rt` on `aries-open-driver`, on one
 MLA100 (firmware 1.2.8, PCIe 4.0 x8, AMD Ryzen 5 9600X host). Batch 1, greedy,
 all eight cores, prompts of 12 to 128 tokens and 128 generated tokens. Power is
-for the whole card, averaged over the steady decode part.
+for the whole card, averaged over the decode without its first second.
 
 | Model | Weights and activations | Decode (tok/s) | Card power (W) | Energy (J/token) |
 | --- | --- | ---: | ---: | ---: |
-| Qwen3.5-0.8B | W8A16 | 52.31 | 22.53 | 0.431 |
-| MiniCPM5-1B | W8A16 | 51.94 | 23.17 | 0.446 |
+| LFM3-1.7B | W8A16 | 30.41 | 24.06 | 0.791 |
 | Qwen3-1.7B | W8A16 | 29.69 | 23.92 | 0.806 |
-| Gemma-4-E2B-it | W6A16 | 24.01 | 22.82 | 0.950 |
-| MiniCPM5-2B | W8A16 | 22.47 | 24.01 | 1.069 |
-| Qwen3.5-4B | W4A16, some layers W8 | 16.35 | 23.59 | 1.443 |
+| Qwen3.5-2B | W8A16 | 26.68 | 23.79 | 0.892 |
+| Gemma-4-E2B-it | W6A16 | 24.01 | 22.82 | 0.951 |
+| MiniCPM5-2B | W8A16 | 22.47 | 23.98 | 1.067 |
+| Qwen3.5-4B | W4A16, some layers W8 | 16.35 | 24.03 | 1.470 |
 
 The other models and the 43 openpilot graphs are in
 [npu-benchmarks](https://github.com/XylolabsInc/npu-benchmarks/blob/main/docs/mobilint-mla100.md).
