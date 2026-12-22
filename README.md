@@ -28,6 +28,28 @@ benchmark harness and five Hugging Face Kernel Hub packages.
 | `runtime/` | [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime) | `aries-rt` CLI and `libaries_open_rt` C library for `.mxq` and `.mxqpack` models | Apache-2.0 |
 | `compiler/` | [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler) | `mxcc` compiler for ONNX and LLM checkpoints, with an NPU simulator | Apache-2.0 |
 
+## How to start with agents
+
+Start Claude Code, Codex, Gemini CLI or another coding agent in an empty folder and paste this:
+
+```text
+Set up https://github.com/XylolabsInc/aries-open-suite for me.
+1. Read its README.md and AGENTS.md, then follow "Quickstart (for agents)" in the README.
+2. Run the prerequisite checks and tell me what is missing before you install anything.
+3. Follow the quickstart with the release it names: clone it with its submodules.
+4. Run the smoke test. It should end with:
+   mxcc quickstart PASS (linear)
+5. Show me the real output, say whether it matches, and list what you installed and where.
+Ask me before you use sudo, install or load a driver, or open a card.
+```
+
+Then ask for what you need, for example:
+
+- "Compile a small ONNX model and run it on the host simulator."
+- "Run make doctor and explain what is missing before I can use my card."
+
+Building and the smoke test need no card and no root. Installing the driver needs both, and the agent asks first. [AGENTS.md](AGENTS.md) has the build, test and safety rules for working on the code.
+
 ## Quickstart (for agents)
 
 The runtime and compiler build and run on the host without a card. Check the
