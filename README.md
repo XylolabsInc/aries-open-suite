@@ -17,6 +17,8 @@
   <a href="https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/README.md"><img src="https://img.shields.io/badge/docs-read-007ec6" alt="Documentation"></a>
 </p>
 
+> The current runtime is [aries-open-runtime v0.2.1](https://github.com/XylolabsInc/aries-open-runtime/releases/tag/v0.2.1), which checks the card addresses in a model file before loading it. Suite release v0.2.1 still builds runtime 0.1.5, which does not; `./scripts/install.sh --prebuilt` installs the current one.
+
 An open software stack for the Mobilint ARIES NPU on the MLA100 card: a Linux
 driver, a runtime and a compiler, pinned here as submodules at commits that
 work together. This repository also holds the stack-wide docs, a vision
