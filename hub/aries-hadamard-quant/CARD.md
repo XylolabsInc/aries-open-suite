@@ -33,7 +33,7 @@ a8, scale = op.quantize_a8(rotated)
 y = op.hadamard_linear(x, torch.randn(128, 256) * 0.05, block_size=64, group_size=64)
 ```
 
-`fwht_block` and `ifwht_block` operate along the last dimension. Use a width divisible by the block size. `quantize_a16` and `dequant_o16` accept planar high and low byte lanes through their respective options. `quantize_w4` can group values along the input axis and pack two nibbles per byte. The resulting bytes are useful for host processing, and `hadamard_linear` runs a float32 host calculation with quantized operands.
+`fwht_block` and `ifwht_block` operate along the last dimension. Use a width divisible by the block size. With `planar=True`, `quantize_a16` returns separate high and low byte lanes, and `dequant_o16` accepts them through `lo=`. `quantize_w4` can group values along the input axis and pack two nibbles per byte. The resulting bytes are useful for host processing, and `hadamard_linear` runs a float32 host calculation with quantized operands.
 
 Install `torch` alongside `kernels`. The package runs in PyTorch.
 
