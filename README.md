@@ -22,13 +22,15 @@ driver, a runtime and a compiler, pinned here as submodules at commits that
 work together. This repository also holds the stack-wide docs, a vision
 benchmark harness and five Hugging Face Kernel Hub packages.
 
-| Path | Repository | Contents | License |
-| --- | --- | --- | --- |
-| `driver/` | [aries-open-driver](https://github.com/XylolabsInc/aries-open-driver) | Linux PCIe driver `aries_open.ko`, installed with DKMS | GPL-2.0-only |
-| `runtime/` | [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime) | `aries-rt` CLI and `libaries_open_rt` C library for `.mxq` and `.mxqpack` models | Apache-2.0 |
-| `compiler/` | [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler) | `mxcc` compiler for ONNX and LLM checkpoints, with an NPU simulator | Apache-2.0 |
+## Quickstart with agents
 
-## Quickstart for humans
+```sh
+claude "Set up https://github.com/XylolabsInc/aries-open-suite by following its docs/agent-quickstart.md"
+```
+
+Codex and other coding agents take the same text.
+
+## Slowstart for humans
 
 On Linux x86-64 you need only curl and tar. This installs the runtime (`aries-rt`) and compiler (`mxcc`) in `~/.local/bin` and tests both without a card. Then it compiles a small convolution model and runs it on the host simulator:
 
@@ -47,12 +49,13 @@ PackOnnx synthetic_conv (backend=cpu-sim, load=18.9 ms, DDR=0.00 MiB)
   NPU subgraphs: 1 | Host ops: 1 | NPU MACs: 0.59M / 0.59M (100.00%)
 ```
 
-With an MLA100, stop every program that uses the card, then install the driver. It needs `dkms`, a C compiler, make and your kernel's headers:
+With an MLA100, stop every program that uses the card, then install the driver:
 
 ```sh
+sudo apt update && sudo apt install -y git dkms build-essential "linux-headers-$(uname -r)"
 git clone --recurse-submodules https://github.com/XylolabsInc/aries-open-suite.git
 cd aries-open-suite
-lsmod | grep -qw aries && sudo modprobe -r aries   # unloads Mobilint's own driver if it is loaded
+if lsmod | grep -qw aries; then sudo modprobe -r aries; fi   # unloads Mobilint's own driver if it is loaded
 make install-driver                                # asks for sudo
 sudo usermod -aG render "$USER"
 ```
@@ -65,21 +68,15 @@ aries-rt info
 ./runtime/scripts/run-hf.sh --prompt "Hello" --max-tokens 64   # downloads 2.4 GB
 ```
 
-In the same clone, `./scripts/install.sh` builds the runtime and compiler from source (Rust 1.98 or newer and a C compiler). The [runtime README](https://github.com/XylolabsInc/aries-open-runtime#run-a-model) covers other models, and the [compiler README](https://github.com/XylolabsInc/aries-open-compiler#compile-an-onnx-model-for-the-card) covers compiling your own.
+To build the runtime and compiler from source, also on macOS, install Rust 1.98 or newer and a C compiler and run `./scripts/install.sh` in a clone made as above. The [runtime README](https://github.com/XylolabsInc/aries-open-runtime#run-a-model) covers other models, and the [compiler README](https://github.com/XylolabsInc/aries-open-compiler#compile-an-onnx-model-for-the-card) covers compiling your own.
 
-## Quickstart for agents
+## Parts
 
-Start Claude Code, Codex or another coding agent in an empty folder and paste this:
-
-```text
-Set up https://github.com/XylolabsInc/aries-open-suite for me.
-Read README.md, AGENTS.md and docs/agent-quickstart.md there first, then follow
-docs/agent-quickstart.md. Show me the real output of the smoke test. It should end with:
-mxcc quickstart PASS (linear)
-Ask me before you use sudo, install a driver or open a card.
-```
-
-[docs/agent-quickstart.md](docs/agent-quickstart.md) has the host checks, install steps with fixed versions and fixes for common errors.
+| Path | Repository | Contents | License |
+| --- | --- | --- | --- |
+| `driver/` | [aries-open-driver](https://github.com/XylolabsInc/aries-open-driver) | Linux PCIe driver `aries_open.ko`, installed with DKMS | GPL-2.0-only |
+| `runtime/` | [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime) | `aries-rt` CLI and `libaries_open_rt` C library for `.mxq` and `.mxqpack` models | Apache-2.0 |
+| `compiler/` | [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler) | `mxcc` compiler for ONNX and LLM checkpoints, with an NPU simulator | Apache-2.0 |
 
 ## Make targets
 
