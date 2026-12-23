@@ -28,26 +28,58 @@ benchmark harness and five Hugging Face Kernel Hub packages.
 | `runtime/` | [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime) | `aries-rt` CLI and `libaries_open_rt` C library for `.mxq` and `.mxqpack` models | Apache-2.0 |
 | `compiler/` | [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler) | `mxcc` compiler for ONNX and LLM checkpoints, with an NPU simulator | Apache-2.0 |
 
-## Quickstart
+## Quickstart for humans
 
-The suite pins the [driver](https://github.com/XylolabsInc/aries-open-driver),
-[runtime](https://github.com/XylolabsInc/aries-open-runtime) and
-[compiler](https://github.com/XylolabsInc/aries-open-compiler) at commits that
-work together. You need Git, Make, Rust 1.98 or newer and a C compiler.
+On Linux x86-64 you need only curl and tar. This installs the runtime (`aries-rt`) and compiler (`mxcc`) in `~/.local/bin` and tests both without a card. Then it compiles a small convolution model and runs it on the host simulator:
 
-1. `git clone --recurse-submodules https://github.com/XylolabsInc/aries-open-suite.git` checks out all three; `make init` does it
-   later.
-2. `./scripts/install.sh` builds `aries-rt` and `mxcc` into `~/.local/bin`
-   and runs both smoke tests; `--help` lists its options.
-3. With the card, `make install-driver` installs the driver with DKMS and
-   loads it.
+```sh
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/aries-open-suite/main/scripts/install.sh | bash -s -- --prebuilt
+export PATH="$HOME/.local/bin:$PATH"
+mxcc testgen conv -o conv.onnx
+mxcc compile-onnx-pack conv.onnx -o conv.mxqpack
+aries-rt pack-onnx conv.mxqpack --cpu-sim
+```
 
-The [runtime README](https://github.com/XylolabsInc/aries-open-runtime#run-a-model)
-covers other models; the
-[compiler README](https://github.com/XylolabsInc/aries-open-compiler#compile-an-onnx-model-for-the-card)
-covers compiling your own.
+The installer prints `ALL SELFTEST CHECKS PASSED.` on the way. The last command starts with (the load time varies):
 
-[docs/agent-quickstart.md](docs/agent-quickstart.md) has a prompt for coding agents, the host checks and the common failures.
+```text
+PackOnnx synthetic_conv (backend=cpu-sim, load=18.9 ms, DDR=0.00 MiB)
+  NPU subgraphs: 1 | Host ops: 1 | NPU MACs: 0.59M / 0.59M (100.00%)
+```
+
+With an MLA100, stop every program that uses the card, then install the driver. It needs `dkms`, a C compiler, make and your kernel's headers:
+
+```sh
+git clone --recurse-submodules https://github.com/XylolabsInc/aries-open-suite.git
+cd aries-open-suite
+lsmod | grep -qw aries && sudo modprobe -r aries   # unloads Mobilint's own driver if it is loaded
+make install-driver                                # asks for sudo
+sudo usermod -aG render "$USER"
+```
+
+Log out and in again, so that you can open the card without root. Then, in the same folder:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+aries-rt info
+./runtime/scripts/run-hf.sh --prompt "Hello" --max-tokens 64   # downloads 2.4 GB
+```
+
+In the same clone, `./scripts/install.sh` builds the runtime and compiler from source (Rust 1.98 or newer and a C compiler). The [runtime README](https://github.com/XylolabsInc/aries-open-runtime#run-a-model) covers other models, and the [compiler README](https://github.com/XylolabsInc/aries-open-compiler#compile-an-onnx-model-for-the-card) covers compiling your own.
+
+## Quickstart for agents
+
+Start Claude Code, Codex or another coding agent in an empty folder and paste this:
+
+```text
+Set up https://github.com/XylolabsInc/aries-open-suite for me.
+Read README.md, AGENTS.md and docs/agent-quickstart.md there first, then follow
+docs/agent-quickstart.md. Show me the real output of the smoke test. It should end with:
+mxcc quickstart PASS (linear)
+Ask me before you use sudo, install a driver or open a card.
+```
+
+[docs/agent-quickstart.md](docs/agent-quickstart.md) has the host checks, install steps with fixed versions and fixes for common errors.
 
 ## Make targets
 
