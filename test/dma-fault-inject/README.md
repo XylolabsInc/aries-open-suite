@@ -35,7 +35,7 @@ Expected results:
 - On a second file descriptor, DMA free, DMA registration, and DDR allocation and free return `-EIO`.
 - `/sys/class/aries/aries0/dma_hold` still shows the mappings and DDR as held after both descriptors close.
 - The run ends with `PASS dma_hold`.
-- At `rmmod` the driver resets the PCI function. The kernel log shows `dma_reset_verified=1`, and the held mappings drop to 0. If the reset fails, power-cycle the host.
+- At `rmmod` the driver resets the PCI function. The kernel log shows `dma_reset_verified=1`, and the held mappings drop to 0. If the reset fails, don't load a driver again before you have power-cycled the host.
 
 ## Trademarks
 
