@@ -132,9 +132,7 @@ The packages under [hub/](hub/README.md) are published to the Hugging Face
   repositories.
 - [docs/wiki/README.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/wiki/README.md): the ARIES wiki, the chip in short
   articles.
-  works, with diagrams.
-- [docs/architecture.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/architecture.md) and
-  stack fits together, and what is known about the ARIES hardware.
+- [docs/architecture.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/architecture.md): how the stack fits together.
   protocols and measured results.
 - [docs/troubleshooting.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/troubleshooting.md): common failures across
   the stack.
