@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """aries-gemm: Mobilint ARIES (MLA100) INT8/INT4 GEMM compiled to 64-bit ISA .mxq v7/v8
-via mxcc, statically checked with mxcc validate (MLA100 rules 1 to 5), and executed on
-/dev/aries0 (aries-rt / libaries_open_rt) or the bit-exact 64-bit ISA VM (mxcc sim).
+via mxcc, statically checked with mxcc validate, and executed on the host by mxcc sim.
+The files are for the simulator; aries-rt does not run them on a card.
 """
 
-import ctypes
-import json
 import os
 import re
 import shutil
@@ -24,12 +22,10 @@ from ._onnx_emit import emit_gemm_onnx as _emit_gemm_onnx
 __all__ = [
     "AriesGemmWeight",
     "emit_gemm_onnx",
-    "find_aries_rt",
     "find_mxcc",
     "linear",
     "prepare_weight",
     "reference",
-    "run_device",
     "validate",
 ]
 
@@ -63,34 +59,6 @@ def find_mxcc(mxcc_bin: Optional[Union[str, os.PathLike]] = None) -> str:
     raise FileNotFoundError(
         "aries-gemm: `mxcc` binary not found; install aries-open-suite or set MXCC_BIN"
     )
-
-
-def find_aries_rt(aries_rt_bin: Optional[Union[str, os.PathLike]] = None) -> str:
-    """Locate the `aries-rt` runtime binary via explicit path, ARIES_RT_BIN, PATH, or ~/.local/bin."""
-    candidates = [
-        aries_rt_bin,
-        os.environ.get("ARIES_RT_BIN"),
-        shutil.which("aries-rt"),
-        str(Path.home() / ".local" / "bin" / "aries-rt"),
-    ]
-    for c in candidates:
-        if c and Path(c).is_file() and os.access(c, os.X_OK):
-            return str(Path(c))
-    raise FileNotFoundError(
-        "aries-gemm: `aries-rt` binary not found; install aries-open-suite or set ARIES_RT_BIN"
-    )
-
-
-def _find_aries_rt_lib(aries_rt_bin: Optional[Union[str, os.PathLike]] = None) -> Optional[str]:
-    candidates = [os.environ.get("ARIES_RT_LIB")]
-    if aries_rt_bin:
-        candidates.append(str(Path(aries_rt_bin).parent / "libaries_open_rt.so"))
-    for base in (Path.home() / ".local" / "lib", Path("/usr/local/lib")):
-        candidates.append(str(base / "libaries_open_rt.so"))
-    for c in candidates:
-        if c and Path(c).is_file():
-            return str(Path(c))
-    return None
 
 
 def emit_gemm_onnx(
@@ -297,145 +265,33 @@ def validate(
     return report
 
 
-def run_device(
-    weight_or_path: Union[AriesGemmWeight, str, os.PathLike],
-    x: Optional[Union[torch.Tensor, np.ndarray]] = None,
-    *,
-    device: str = "/dev/aries0",
-    mock: bool = False,
-    mode: Optional[str] = None,
-    iters: int = 1,
-    aries_rt_bin: Optional[Union[str, os.PathLike]] = None,
-) -> dict:
-    """Execute `.mxq` via `aries-rt run --json` on `/dev/aries0` (or `--mock`) and return runtime stats."""
-    rt = find_aries_rt(aries_rt_bin)
-    mxq_path = _mxq_path_of(weight_or_path)
-    with tempfile.TemporaryDirectory(prefix="aries-gemm-rt-") as td:
-        cmd = [rt, "run", str(mxq_path), "--iters", str(max(1, int(iters))), "--json"]
-        if mock:
-            cmd.append("--mock")
-        else:
-            cmd.extend(["--device", device])
-        if mode is not None:
-            cmd.extend(["--mode", mode])
-        if x is not None:
-            in_npy = Path(td) / "in.npy"
-            np.save(in_npy, _to_numpy_f32(x).reshape(1, -1))
-            cmd.extend(["--input", str(in_npy)])
-        proc = subprocess.run(cmd, capture_output=True, text=True)
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"aries-gemm: `aries-rt run` failed (exit {proc.returncode}):\n{proc.stderr or proc.stdout}"
-            )
-        return json.loads(proc.stdout)
-
-
-def _infer_via_ffi(
-    lib_path: str,
-    mxq_path: Path,
-    rows: np.ndarray,
-    *,
-    device: str,
-    mock: bool,
-    mode: str,
-    out_features: int,
-) -> np.ndarray:
-    lib = ctypes.CDLL(lib_path)
-    lib.aries_open_rt_open.argtypes = [ctypes.c_char_p, ctypes.c_int]
-    lib.aries_open_rt_open.restype = ctypes.c_void_p
-    lib.aries_open_rt_close.argtypes = [ctypes.c_void_p]
-    lib.aries_open_rt_load_model.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
-    lib.aries_open_rt_load_model.restype = ctypes.c_void_p
-    lib.aries_open_rt_unload_model.argtypes = [ctypes.c_void_p]
-    lib.aries_open_rt_infer_f32.argtypes = [
-        ctypes.c_void_p,
-        ctypes.POINTER(ctypes.c_float),
-        ctypes.c_size_t,
-        ctypes.POINTER(ctypes.c_float),
-        ctypes.c_size_t,
-    ]
-    lib.aries_open_rt_infer_f32.restype = ctypes.c_int
-
-    mode_code = {"auto": 0, "single": 1, "multi": 2, "global4": 3, "global8": 4}.get(mode, 0)
-    rt = lib.aries_open_rt_open(device.encode("utf-8"), 1 if mock else 0)
-    if not rt:
-        raise RuntimeError(f"aries-gemm: failed to open ARIES runtime ({device}, mock={mock})")
-    model = None
-    try:
-        model = lib.aries_open_rt_load_model(rt, str(mxq_path).encode("utf-8"), mode_code)
-        if not model:
-            raise RuntimeError(f"aries-gemm: failed to load {mxq_path} via libaries_open_rt")
-        out = np.empty((rows.shape[0], out_features), dtype=np.float32)
-        for i in range(rows.shape[0]):
-            in_buf = np.ascontiguousarray(rows[i], dtype=np.float32)
-            out_buf = np.empty((out_features,), dtype=np.float32)
-            rc = lib.aries_open_rt_infer_f32(
-                model,
-                in_buf.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
-                in_buf.size,
-                out_buf.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
-                out_buf.size,
-            )
-            if rc < 0:
-                raise RuntimeError(f"aries-gemm: aries_open_rt_infer_f32 failed with code {rc}")
-            out[i] = out_buf
-        return out
-    finally:
-        if model:
-            lib.aries_open_rt_unload_model(model)
-        lib.aries_open_rt_close(rt)
-
-
 def linear(
     x: torch.Tensor,
     weight: AriesGemmWeight,
     *,
     backend: str = "auto",
-    device: str = "/dev/aries0",
     mode: str = "auto",
     engine: str = "auto",
-    mock: bool = False,
     mxcc_bin: Optional[Union[str, os.PathLike]] = None,
-    aries_rt_bin: Optional[Union[str, os.PathLike]] = None,
 ) -> torch.Tensor:
     """Compute `y = x @ W^T + b` through the compiled ARIES `.mxq` binary.
 
-    `backend`: `"sim"` (64-bit ISA VM via `mxcc sim`), `"device"` (`libaries_open_rt` on `/dev/aries0`),
-    or `"auto"` (selects `"device"` when `/dev/aries0` and `libaries_open_rt.so` are available, else `"sim"`).
+    `backend`: `"sim"` runs `mxcc sim` on the host; `"auto"` does the same.
     """
     if x.ndim < 1 or x.shape[-1] != weight.in_features:
         raise ValueError(
             f"aries-gemm: x shape {list(x.shape)} does not match weight in_features={weight.in_features}"
         )
-    if backend not in ("auto", "sim", "device"):
-        raise ValueError(f"aries-gemm: backend must be 'auto', 'sim', or 'device', got {backend!r}")
+    if backend not in ("auto", "sim"):
+        raise ValueError(
+            f"aries-gemm: backend must be 'auto' or 'sim', got {backend!r}; for the card, use the package "
+            "Xylolabs/onnx-pack-Mobilint-ARIES"
+        )
     if engine not in ("auto", "vm", "plan"):
         raise ValueError(f"aries-gemm: engine must be 'auto', 'vm', or 'plan', got {engine!r}")
 
     lead = tuple(x.shape[:-1])
     rows_np = _to_numpy_f32(x).reshape(-1, weight.in_features)
-    lib_path = _find_aries_rt_lib(aries_rt_bin)
-
-    chosen = backend
-    if chosen == "auto":
-        chosen = "device" if (lib_path is not None and (mock or Path(device).exists())) else "sim"
-
-    if chosen == "device":
-        if lib_path is None:
-            raise RuntimeError(
-                "aries-gemm: backend='device' requires libaries_open_rt.so (set ARIES_RT_LIB); "
-                "use backend='sim' for mxcc sim or run_device() for aries-rt CLI runs"
-            )
-        out_np = _infer_via_ffi(
-            lib_path,
-            weight.mxq_path,
-            rows_np,
-            device=device,
-            mock=mock,
-            mode=mode,
-            out_features=weight.out_features,
-        )
-        return torch.from_numpy(out_np.reshape(*lead, weight.out_features))
 
     sim_mode = mode if mode in _SIM_MODES else "auto"
     mxcc = find_mxcc(mxcc_bin)

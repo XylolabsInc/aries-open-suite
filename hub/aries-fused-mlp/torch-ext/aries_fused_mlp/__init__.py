@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """aries-fused-mlp: Mobilint ARIES (MLA100) fused 2-layer MLP (`Gemm -> Relu -> Gemm`),
-`Conv+BN+Act`, and `SwiGLU` compiler and runner using `mxcc` and `aries-rt`.
+`Conv+BN+Act`, and `SwiGLU` compiler and host simulation using `mxcc`.
+The files are for the simulator; aries-rt does not run them on a card.
 """
 
-import ctypes
-import json
 import os
 import re
 import shutil
@@ -30,14 +29,12 @@ __all__ = [
     "emit_conv_bn_act_onnx",
     "emit_mlp_onnx",
     "emit_swiglu_onnx",
-    "find_aries_rt",
     "find_mxcc",
     "mlp",
     "prepare_conv_bn_act",
     "prepare_mlp",
     "prepare_swiglu",
     "reference",
-    "run_device",
     "validate",
 ]
 
@@ -69,33 +66,6 @@ def find_mxcc(mxcc_bin: Optional[Union[str, os.PathLike]] = None) -> str:
     raise FileNotFoundError(
         "aries-fused-mlp: `mxcc` binary not found; install aries-open-suite or set MXCC_BIN"
     )
-
-
-def find_aries_rt(aries_rt_bin: Optional[Union[str, os.PathLike]] = None) -> str:
-    """Locate `aries-rt` via explicit path, ARIES_RT_BIN, PATH, or ~/.local/bin."""
-    for c in (
-        aries_rt_bin,
-        os.environ.get("ARIES_RT_BIN"),
-        shutil.which("aries-rt"),
-        str(Path.home() / ".local" / "bin" / "aries-rt"),
-    ):
-        if c and Path(c).is_file() and os.access(c, os.X_OK):
-            return str(Path(c))
-    raise FileNotFoundError(
-        "aries-fused-mlp: `aries-rt` binary not found; install aries-open-suite or set ARIES_RT_BIN"
-    )
-
-
-def _find_aries_rt_lib(aries_rt_bin: Optional[Union[str, os.PathLike]] = None) -> Optional[str]:
-    candidates = [os.environ.get("ARIES_RT_LIB")]
-    if aries_rt_bin:
-        candidates.append(str(Path(aries_rt_bin).parent / "libaries_open_rt.so"))
-    for base in (Path.home() / ".local" / "lib", Path("/usr/local/lib")):
-        candidates.append(str(base / "libaries_open_rt.so"))
-    for c in candidates:
-        if c and Path(c).is_file():
-            return str(Path(c))
-    return None
 
 
 def emit_mlp_onnx(
@@ -505,115 +475,23 @@ def validate(
     return report
 
 
-def run_device(
-    module_or_path: Union[AriesFusedMlp, str, os.PathLike],
-    x: Optional[Union[torch.Tensor, np.ndarray]] = None,
-    *,
-    device: str = "/dev/aries0",
-    mock: bool = False,
-    mode: Optional[str] = None,
-    iters: int = 1,
-    aries_rt_bin: Optional[Union[str, os.PathLike]] = None,
-) -> dict:
-    """Execute `.mxq` via `aries-rt run --json` on `/dev/aries0` or `--mock`."""
-    rt = find_aries_rt(aries_rt_bin)
-    mxq_path = _mxq_path_of(module_or_path)
-    with tempfile.TemporaryDirectory(prefix="aries-fused-mlp-rt-") as td:
-        cmd = [rt, "run", str(mxq_path), "--iters", str(max(1, int(iters))), "--json"]
-        if mock:
-            cmd.append("--mock")
-        else:
-            cmd.extend(["--device", device])
-        if mode is not None:
-            cmd.extend(["--mode", mode])
-        if x is not None:
-            in_npy = Path(td) / "in.npy"
-            np.save(in_npy, _to_numpy_f32(x))
-            cmd.extend(["--input", str(in_npy)])
-        proc = subprocess.run(cmd, capture_output=True, text=True)
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"aries-fused-mlp: `aries-rt run` failed (exit {proc.returncode}):\n{proc.stderr or proc.stdout}"
-            )
-        return json.loads(proc.stdout)
-
-
-def _infer_via_ffi(
-    lib_path: str,
-    mxq_path: Path,
-    x_np: np.ndarray,
-    *,
-    device: str,
-    mock: bool,
-    mode: str,
-    out_shape: Tuple[int, ...],
-) -> np.ndarray:
-    lib = ctypes.CDLL(lib_path)
-    lib.aries_open_rt_open.argtypes = [ctypes.c_char_p, ctypes.c_int]
-    lib.aries_open_rt_open.restype = ctypes.c_void_p
-    lib.aries_open_rt_close.argtypes = [ctypes.c_void_p]
-    lib.aries_open_rt_load_model.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
-    lib.aries_open_rt_load_model.restype = ctypes.c_void_p
-    lib.aries_open_rt_unload_model.argtypes = [ctypes.c_void_p]
-    lib.aries_open_rt_infer_f32.argtypes = [
-        ctypes.c_void_p,
-        ctypes.POINTER(ctypes.c_float),
-        ctypes.c_size_t,
-        ctypes.POINTER(ctypes.c_float),
-        ctypes.c_size_t,
-    ]
-    lib.aries_open_rt_infer_f32.restype = ctypes.c_int
-
-    mode_code = {"auto": 0, "single": 1, "multi": 2, "global4": 3, "global8": 4}.get(mode, 0)
-    rt = lib.aries_open_rt_open(device.encode("utf-8"), 1 if mock else 0)
-    if not rt:
-        raise RuntimeError(f"aries-fused-mlp: failed to open ARIES runtime ({device}, mock={mock})")
-    model = None
-    try:
-        model = lib.aries_open_rt_load_model(rt, str(mxq_path).encode("utf-8"), mode_code)
-        if not model:
-            raise RuntimeError(f"aries-fused-mlp: failed to load {mxq_path} via libaries_open_rt")
-        n_out = int(np.prod(out_shape))
-        in_buf = np.ascontiguousarray(x_np, dtype=np.float32).reshape(-1)
-        out_buf = np.empty((n_out,), dtype=np.float32)
-        rc = lib.aries_open_rt_infer_f32(
-            model,
-            in_buf.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
-            in_buf.size,
-            out_buf.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
-            out_buf.size,
-        )
-        if rc < 0:
-            raise RuntimeError(f"aries-fused-mlp: aries_open_rt_infer_f32 failed with code {rc}")
-        return out_buf.reshape(out_shape)
-    finally:
-        if model:
-            lib.aries_open_rt_unload_model(model)
-        lib.aries_open_rt_close(rt)
-
-
 def mlp(
     x: torch.Tensor,
     module: AriesFusedMlp,
     *,
     backend: str = "auto",
-    device: str = "/dev/aries0",
     mode: str = "auto",
     engine: str = "auto",
-    mock: bool = False,
     mxcc_bin: Optional[Union[str, os.PathLike]] = None,
-    aries_rt_bin: Optional[Union[str, os.PathLike]] = None,
 ) -> torch.Tensor:
-    """Execute a compiled `AriesFusedMlp` block via `mxcc sim` or `libaries_open_rt`."""
-    if backend not in ("auto", "sim", "device"):
-        raise ValueError(f"aries-fused-mlp: backend must be 'auto', 'sim', or 'device', got {backend!r}")
+    """Run a compiled `AriesFusedMlp` block on the host with `mxcc sim`."""
+    if backend not in ("auto", "sim"):
+        raise ValueError(
+            f"aries-fused-mlp: backend must be 'auto' or 'sim', got {backend!r}; for the card, use the package "
+            "Xylolabs/onnx-pack-Mobilint-ARIES"
+        )
     if engine not in ("auto", "vm", "plan"):
         raise ValueError(f"aries-fused-mlp: engine must be 'auto', 'vm', or 'plan', got {engine!r}")
-
-    lib_path = _find_aries_rt_lib(aries_rt_bin)
-    chosen = backend
-    if chosen == "auto":
-        chosen = "device" if (lib_path is not None and (mock or Path(device).exists())) else "sim"
 
     if module.kind == "mlp":
         if x.ndim < 1 or x.shape[-1] != module.input_shape[-1]:
@@ -631,27 +509,6 @@ def mlp(
             )
         items = [x_np]
         final_shape = module.output_shape
-
-    if chosen == "device":
-        if lib_path is None:
-            raise RuntimeError(
-                "aries-fused-mlp: backend='device' requires libaries_open_rt.so (set ARIES_RT_LIB); "
-                "use backend='sim' or run_device()"
-            )
-        outs = [
-            _infer_via_ffi(
-                lib_path,
-                module.mxq_path,
-                item,
-                device=device,
-                mock=mock,
-                mode=mode,
-                out_shape=module.output_shape,
-            )
-            for item in items
-        ]
-        arr = np.concatenate(outs, axis=0) if len(outs) > 1 else outs[0]
-        return torch.from_numpy(arr.reshape(final_shape).astype(np.float32, copy=False))
 
     sim_mode = mode if mode in _SIM_MODES else "auto"
     mxcc = find_mxcc(mxcc_bin)

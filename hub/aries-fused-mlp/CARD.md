@@ -18,7 +18,7 @@ tags:
   <h1>fused-mlp-Mobilint-ARIES</h1>
 </div>
 
-Compile an MLP, SwiGLU, or convolution block to Mobilint ARIES MXQ. This package builds the ONNX operators in Python and calls [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler/tree/v0.1.1) for fusion and lowering.
+Compile an MLP, SwiGLU, or convolution block to Mobilint ARIES MXQ. This package builds the ONNX operators in Python and calls [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler) for fusion and lowering.
 
 ## Usage
 
@@ -38,7 +38,9 @@ y = op.mlp(torch.randn(1, 64), block, backend="sim")
 
 `prepare_mlp` accepts a pair of linear weights and optional biases. Use `prepare_swiglu` for gate, up, and down weights or `prepare_conv_bn_act` for convolution, batch normalization, and activation. All three return a compiled block that can be passed to `mlp`, `validate`, or `reference`.
 
-Install `torch` and `numpy` alongside `kernels`. Put `mxcc` on `PATH` or set `MXCC_BIN`. Device execution uses the ARIES runtime and `/dev/aries0` on Linux.
+Install `torch` and `numpy` alongside `kernels`. Put `mxcc` on `PATH` or set `MXCC_BIN`.
+
+The compiled files are for the simulator. To run a layer on an MLA100, export it to ONNX and use [onnx-pack-Mobilint-ARIES](https://huggingface.co/kernels/Xylolabs/onnx-pack-Mobilint-ARIES).
 
 ## License
 

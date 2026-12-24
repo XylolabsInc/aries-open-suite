@@ -32,8 +32,8 @@ def test_mlp_compile_validate_sim(bits):
         cos = _cos(y, fused.reference(x, mod))
         print(f"ok aries-fused-mlp mlp bits={bits}: cos={cos:.6f}", flush=True)
         assert cos > (0.99 if bits == 8 else 0.96), cos
-        rt_rep = fused.run_device(mod, x[:1], mock=True, iters=1)
-        assert rt_rep["output_elements"] > 0
+        with pytest.raises(ValueError, match="onnx-pack-Mobilint-ARIES"):
+            fused.mlp(x, mod, backend="device")
 
 
 def test_swiglu_compile_validate_sim():

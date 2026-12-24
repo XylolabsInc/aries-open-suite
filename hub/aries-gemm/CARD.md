@@ -18,7 +18,7 @@ tags:
   <h1>gemm-Mobilint-ARIES</h1>
 </div>
 
-Compile a linear projection to Mobilint ARIES MXQ with INT8 or packed INT4 weights. The package uses [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler/tree/v0.1.1) for packing, validation, and ISA simulation.
+Compile a linear projection to Mobilint ARIES MXQ with INT8 or packed INT4 weights. The package uses [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler) for packing, validation, and simulation on the host.
 
 ## Usage
 
@@ -39,7 +39,9 @@ y = op.linear(torch.randn(1, 64), weight, backend="sim")
 
 `prepare_weight` accepts weights in `[out, in]` order, optional bias and calibration samples, and MXQ version 7 or 8. Choose `mse`, `minmax`, `gptq`, or `smoothquant` for weight quantization. `linear` takes float input and returns float32. `reference` evaluates the original float weights in float64.
 
-Install `torch` and `numpy` alongside `kernels`. Put `mxcc` on `PATH` or set `MXCC_BIN`. For device execution, install the ARIES runtime on a Linux host with `/dev/aries0`.
+Install `torch` and `numpy` alongside `kernels`. Put `mxcc` on `PATH` or set `MXCC_BIN`.
+
+The compiled files are for the simulator. To run a layer on an MLA100, export it to ONNX and use [onnx-pack-Mobilint-ARIES](https://huggingface.co/kernels/Xylolabs/onnx-pack-Mobilint-ARIES).
 
 ## License
 

@@ -44,7 +44,7 @@ def test_gemm_compile_validate_sim(bits, quant, mode, mxq_version, min_cos):
         assert cos > min_cos, (bits, quant, mode, cos)
 
 
-def test_gemm_no_bias_and_mock_device():
+def test_gemm_no_bias():
     g = torch.Generator().manual_seed(99)
     w = torch.randn(100, 48, generator=g) * 0.1
     calib = torch.randn(16, 48, generator=g)
@@ -55,8 +55,9 @@ def test_gemm_no_bias_and_mock_device():
         y = aries_gemm.linear(x, compiled, backend="sim")
         assert y.shape == (1, 100)
         assert _cos(y, aries_gemm.reference(x, compiled)) > 0.995
-        rt_rep = aries_gemm.run_device(compiled, x, mock=True, iters=2)
-        assert rt_rep["iters"] == 2 and rt_rep["output_elements"] > 0
+        assert torch.equal(y, aries_gemm.linear(x, compiled))
+        with pytest.raises(ValueError, match="onnx-pack-Mobilint-ARIES"):
+            aries_gemm.linear(x, compiled, backend="device")
 
 
 def test_refusals():
