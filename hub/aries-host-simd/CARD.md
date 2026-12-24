@@ -10,9 +10,9 @@ tags:
 
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://huggingface.co/kernels/{{ repo_id }}/resolve/main/assets/xylolabs-lockup-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="https://huggingface.co/kernels/{{ repo_id }}/resolve/main/assets/xylolabs-lockup.svg">
-    <img class="mx-auto" alt="Xylolabs" src="https://huggingface.co/kernels/{{ repo_id }}/resolve/main/assets/xylolabs-lockup.svg" width="256" height="40">
+    <source media="(prefers-color-scheme: dark)" srcset="https://huggingface.co/kernels/Xylolabs/host-simd-Mobilint-ARIES/resolve/main/assets/xylolabs-lockup-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://huggingface.co/kernels/Xylolabs/host-simd-Mobilint-ARIES/resolve/main/assets/xylolabs-lockup.svg">
+    <img class="mx-auto" alt="Xylolabs" src="https://huggingface.co/kernels/Xylolabs/host-simd-Mobilint-ARIES/resolve/main/assets/xylolabs-lockup.svg" width="256" height="40">
   </picture>
   <h1>host-simd-Mobilint-ARIES</h1>
 </div>
@@ -25,8 +25,8 @@ Run the SIMD tensor operations used by [aries-open-runtime](https://github.com/X
 import torch
 from kernels import get_kernel
 
-repo = "{{ repo_id }}"
-op = get_kernel(repo, version={{ version }}, backend="cpu", trust_remote_code=[repo])
+repo = "Xylolabs/host-simd-Mobilint-ARIES"
+op = get_kernel(repo, version=1, backend="cpu", trust_remote_code=[repo])
 x = torch.randn(2, 128)
 rotated = op.fwht(x, block_size=64)
 torch.testing.assert_close(op.fwht(rotated, block_size=64), x)

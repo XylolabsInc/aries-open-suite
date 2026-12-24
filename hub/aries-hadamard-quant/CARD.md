@@ -10,9 +10,9 @@ tags:
 
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://huggingface.co/kernels/{{ repo_id }}/resolve/main/assets/xylolabs-lockup-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="https://huggingface.co/kernels/{{ repo_id }}/resolve/main/assets/xylolabs-lockup.svg">
-    <img class="mx-auto" alt="Xylolabs" src="https://huggingface.co/kernels/{{ repo_id }}/resolve/main/assets/xylolabs-lockup.svg" width="256" height="40">
+    <source media="(prefers-color-scheme: dark)" srcset="https://huggingface.co/kernels/Xylolabs/hadamard-quant-Mobilint-ARIES/resolve/main/assets/xylolabs-lockup-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://huggingface.co/kernels/Xylolabs/hadamard-quant-Mobilint-ARIES/resolve/main/assets/xylolabs-lockup.svg">
+    <img class="mx-auto" alt="Xylolabs" src="https://huggingface.co/kernels/Xylolabs/hadamard-quant-Mobilint-ARIES/resolve/main/assets/xylolabs-lockup.svg" width="256" height="40">
   </picture>
   <h1>hadamard-quant-Mobilint-ARIES</h1>
 </div>
@@ -25,8 +25,8 @@ Rotate and quantize tensors on the CPU using the conventions in [aries-open-runt
 import torch
 from kernels import get_kernel
 
-repo = "{{ repo_id }}"
-op = get_kernel(repo, version={{ version }}, backend="cpu", trust_remote_code=[repo])
+repo = "Xylolabs/hadamard-quant-Mobilint-ARIES"
+op = get_kernel(repo, version=1, backend="cpu", trust_remote_code=[repo])
 x = torch.randn(4, 256)
 rotated = op.fwht_block(x, block_size=64)
 a8, scale = op.quantize_a8(rotated)

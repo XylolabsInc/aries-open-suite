@@ -11,9 +11,9 @@ tags:
 
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://huggingface.co/kernels/{{ repo_id }}/resolve/main/assets/xylolabs-lockup-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="https://huggingface.co/kernels/{{ repo_id }}/resolve/main/assets/xylolabs-lockup.svg">
-    <img class="mx-auto" alt="Xylolabs" src="https://huggingface.co/kernels/{{ repo_id }}/resolve/main/assets/xylolabs-lockup.svg" width="256" height="40">
+    <source media="(prefers-color-scheme: dark)" srcset="https://huggingface.co/kernels/Xylolabs/gemm-Mobilint-ARIES/resolve/main/assets/xylolabs-lockup-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://huggingface.co/kernels/Xylolabs/gemm-Mobilint-ARIES/resolve/main/assets/xylolabs-lockup.svg">
+    <img class="mx-auto" alt="Xylolabs" src="https://huggingface.co/kernels/Xylolabs/gemm-Mobilint-ARIES/resolve/main/assets/xylolabs-lockup.svg" width="256" height="40">
   </picture>
   <h1>gemm-Mobilint-ARIES</h1>
 </div>
@@ -26,8 +26,8 @@ Compile a linear projection to Mobilint ARIES MXQ with INT8 or packed INT4 weigh
 import torch
 from kernels import get_kernel
 
-repo = "{{ repo_id }}"
-op = get_kernel(repo, version={{ version }}, backend="cpu", trust_remote_code=[repo])
+repo = "Xylolabs/gemm-Mobilint-ARIES"
+op = get_kernel(repo, version=1, backend="cpu", trust_remote_code=[repo])
 weight = op.prepare_weight(
     torch.randn(128, 64) * 0.1,
     torch.randn(128) * 0.05,
