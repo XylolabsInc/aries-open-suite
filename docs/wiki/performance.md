@@ -15,6 +15,7 @@ One user, `Global8` [mode](README.md#clusters-and-core-modes), 16-bit activation
 | Llama-3.2-3B | 8-bit | 17.55 tokens/s | 24.79 W | 1.411 J/token |
 | Qwen3-4B | 8-bit | 13.95 tokens/s | 24.74 W | 1.771 J/token |
 | Llama-3.1-8B | 8-bit | 7.93 tokens/s | 25.22 W | 3.178 J/token |
+| Qwen3.8-27B, text part | 4- and 6-bit, head 8-bit | 3.60 tokens/s | 24.78 W | 6.893 J/token |
 | Muse-Glimmer-1.5-30B, text part | 4- and 6-bit | 3.73 tokens/s | 25.11 W | 6.742 J/token |
 
 ## One token
@@ -63,7 +64,7 @@ With pinned host memory, 16 MiB blocks move at 14.0 GB/s to the card and 10.2 GB
 
 | | |
 | --- | --- |
-| Card | MLA100, 16 GB, firmware 1.2.8 (1.2.9 for Muse-Glimmer-1.5-30B) |
+| Card | MLA100, 16 GB, firmware 1.2.8 (1.2.9 for Qwen3.8-27B and Muse-Glimmer-1.5-30B) |
 | Host | AMD Ryzen 5 9600X (6C/12T), AMD B850, 64 GB (2 x 32 GB) DDR5-5200, 2 TB PCIe 5.0 x4 SSD |
 | Link | PCIe 4.0 x8 |
 | System | Ubuntu 26.04.1 LTS, Linux 7.0.0-48-generic |
