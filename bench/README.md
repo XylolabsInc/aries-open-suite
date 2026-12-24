@@ -11,10 +11,9 @@ top-1 and top-5 accuracy or COCO box mAP, card temperature and power, and
 hashes of every input. `bench report` turns two CSVs into a Markdown
 comparison.
 
-The harness does not install packages, download or compile models, switch
-drivers or prepare images. The manifest format, preprocessing contract,
-metric rules and the multi-mode and COCO commands are in
-[docs/vision-benchmark.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/vision-benchmark.md).
+You install the packages, get the models, prepare the images and switch
+drivers yourself. The manifest format, metric rules and the multi-mode and COCO
+commands are in [docs/vision-benchmark.md](../docs/vision-benchmark.md).
 
 ## Requirements
 

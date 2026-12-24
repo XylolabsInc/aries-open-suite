@@ -14,7 +14,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-555555" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/language-Rust-007ec6" alt="Language Rust">
   <a href="https://huggingface.co/collections/Xylolabs/mobilint-npu-6b21e5f45f42de7cebea5038"><img src="https://img.shields.io/badge/Hugging%20Face-collection-ffbf00" alt="Hugging Face collection"></a>
-  <a href="https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/README.md"><img src="https://img.shields.io/badge/docs-read-007ec6" alt="Documentation"></a>
+  <a href="docs/README.md"><img src="https://img.shields.io/badge/docs-read-007ec6" alt="Documentation"></a>
 </p>
 
 An open software stack for the Mobilint ARIES NPU on the MLA100 card: a Linux
@@ -128,18 +128,12 @@ The packages under [hub/](hub/README.md) are published to the Hugging Face
 
 ## Documentation
 
-- [docs/README.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/README.md): index of the docs in all four
-  repositories.
-- [docs/wiki/README.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/wiki/README.md): the ARIES wiki, the chip in short
-  articles.
-- [docs/architecture.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/architecture.md): how the stack fits together.
-  protocols and measured results.
-- [docs/troubleshooting.md](https://github.com/XylolabsInc/aries-open-suite/blob/main/docs/troubleshooting.md): common failures across
-  the stack.
-- [bench/README.md](bench/README.md): the vision benchmark that compares this
-  stack with Mobilint's runtime on the same card.
-- [MLA100 measurements](https://github.com/XylolabsInc/npu-benchmarks/blob/main/docs/mobilint-mla100.md)
-  in `npu-benchmarks`.
+- [Docs index](docs/README.md) for all four repositories
+- [ARIES wiki](docs/wiki/README.md): the chip, number formats and measured
+  performance
+- [How the stack fits together](docs/architecture.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [Vision benchmark](bench/README.md)
 
 ## License
 
