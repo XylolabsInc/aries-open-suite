@@ -1,27 +1,25 @@
 diff --git a/crates/aries-ioctl/src/error.rs b/crates/aries-ioctl/src/error.rs
-index 7d33b46..2c605eb 100644
+index 920a165..4e76e85 100644
 --- a/crates/aries-ioctl/src/error.rs
 +++ b/crates/aries-ioctl/src/error.rs
-@@ -57,6 +57,17 @@ pub enum IoctlError {
- }
+@@ -71,6 +71,15 @@ impl IoctlError {
+         }
+     }
  
- impl IoctlError {
 +    /// Check the exact ioctl errno, including on DMA_FREE where other errors are uncertain too.
 +    pub fn is_eio(&self) -> bool {
-+        matches!(
-+            self,
-+            Self::Sys {
-+                errno: libc::EIO,
-+                ..
-+            }
-+        )
++        match self {
++            Self::Sys { errno, .. } => *errno == libc::EIO,
++            Self::Context { source, .. } => source.is_eio(),
++            _ => false,
++        }
 +    }
 +
      /// Staging and argument checks can fail before a DMA job is submitted.
      pub fn is_dma_setup_error(&self) -> bool {
-         matches!(self, Self::DmaResource { .. } | Self::InvalidArgument(_))
+         match self {
 diff --git a/crates/aries-ioctl/src/linux.rs b/crates/aries-ioctl/src/linux.rs
-index 9919d7a..6bcc0d9 100644
+index 21179bd..8fd8f62 100644
 --- a/crates/aries-ioctl/src/linux.rs
 +++ b/crates/aries-ioctl/src/linux.rs
 @@ -18,7 +18,7 @@ mod imp {
@@ -40,16 +38,16 @@ index 9919d7a..6bcc0d9 100644
 +        host_releases: AtomicU64,
          bar4_fast_pages: [AtomicPtr<u8>; BAR4_FAST_SLOTS],
          bar4_pages: RwLock<BTreeMap<u64, MappedBarWindow>>,
-     }
-@@ -84,6 +85,7 @@ mod imp {
+         /// Read-only uncached mapping of the register page that holds the completion toggle, made
+@@ -87,6 +88,7 @@ mod imp {
                  poll_threshold: 0,
                  chunk_bytes,
                  transfer_lock: Mutex::new(()),
 +                host_releases: AtomicU64::new(0),
                  bar4_fast_pages: std::array::from_fn(|_| AtomicPtr::new(std::ptr::null_mut())),
                  bar4_pages: RwLock::new(BTreeMap::new()),
-             };
-@@ -99,6 +101,11 @@ mod imp {
+                 done_toggle_page: std::sync::OnceLock::new(),
+@@ -103,6 +105,11 @@ mod imp {
              &self.path
          }
  
@@ -61,7 +59,7 @@ index 9919d7a..6bcc0d9 100644
          fn ioctl_raw(&self, req: u32, arg: usize, op: &'static str) -> Result<i32> {
              // SAFETY: File descriptor is owned by self and valid for the duration of the syscall.
              // POSIX ioctl returns -1 on error (values like GET_CRC 0xCCCCxxxx have bit 31 set).
-@@ -587,6 +594,10 @@ mod imp {
+@@ -615,6 +622,10 @@ mod imp {
              Ok(())
          }
  
@@ -73,10 +71,10 @@ index 9919d7a..6bcc0d9 100644
              &self,
              npu_phy_addr: u64,
 diff --git a/crates/aries-ioctl/src/mock.rs b/crates/aries-ioctl/src/mock.rs
-index 8d30fe8..9cd0dd0 100644
+index b029a44..57ae052 100644
 --- a/crates/aries-ioctl/src/mock.rs
 +++ b/crates/aries-ioctl/src/mock.rs
-@@ -121,12 +121,30 @@ struct MockRegistration {
+@@ -125,6 +125,23 @@ struct MockRegistration {
      size: u64,
      direction: DmaDirection,
      inflight: Option<Range<u64>>,
@@ -99,6 +97,10 @@ index 8d30fe8..9cd0dd0 100644
 +    pub bank_avail: Vec<u64>,
  }
  
+ #[derive(Clone, Copy)]
+@@ -136,9 +153,10 @@ enum MockDmaFault {
+ }
+ 
  struct MockState {
 +    next_fd: u64,
      ddr_banks: u32,
@@ -108,16 +110,16 @@ index 8d30fe8..9cd0dd0 100644
      mem: MockMemorySpace,
      locked_cores: [bool; ARIES_NUM_ALL_CORES],
      core_lock_counts: [u64; ARIES_NUM_ALL_CORES],
-@@ -136,7 +154,7 @@ struct MockState {
+@@ -148,7 +166,7 @@ struct MockState {
      max_dma_bytes: usize,
      memlock_bytes: Option<u64>,
      memlock_used: u64,
 -    registered: BTreeMap<u64, MockRegistration>,
 +    registered: BTreeMap<(u64, u64), MockRegistration>, // (fd, host pointer)
      dma_dead: bool,
-     fail_stop: bool,
-     wait_for_dma: usize,
-@@ -157,10 +175,11 @@ struct MockState {
+     dma_fault_after: Option<(usize, MockDmaFault)>,
+     bar4_batch_fault: bool,
+@@ -200,10 +218,11 @@ pub enum MockDoneToggle {
  
  /// Complete simulated Mobilint ARIES / MLA100 card (2 clusters x 5 cores, 16 GiB DDR default).
  pub struct MockDevice {
@@ -131,7 +133,7 @@ index 8d30fe8..9cd0dd0 100644
  }
  
  impl MockDevice {
-@@ -176,7 +195,9 @@ impl MockDevice {
+@@ -219,7 +238,9 @@ impl MockDevice {
              free_extents.insert(base, ARIES_DRAM_BANK_SIZE);
          }
          Self {
@@ -142,10 +144,10 @@ index 8d30fe8..9cd0dd0 100644
                  ddr_banks: banks,
                  free_extents,
                  allocs: BTreeMap::new(),
-@@ -218,18 +239,51 @@ impl MockDevice {
-                 exec_time: Duration::ZERO,
-                 strict_busy_dma: false,
-                 busy_until: [None; ARIES_NUM_ALL_CORES],
+@@ -270,18 +291,51 @@ impl MockDevice {
+                 done_toggle_mode: MockDoneToggle::Flip,
+                 toggle_due: [None; ARIES_NUM_ALL_CORES],
+                 toggle_reads: 0,
 -            }),
 +            })),
              transfer_lock: Mutex::new(()),
@@ -189,7 +191,7 @@ index 8d30fe8..9cd0dd0 100644
 +        let held = st.allocs.values().filter(|a| a.owner.is_none());
 +        MockDmaHold {
 +            dead: st.dma_dead,
-+            armed: st.fail_stop,
++            armed: matches!(st.dma_fault_after, Some((_, MockDmaFault::FailedStop))),
 +            mappings: st.registered.values().filter(|r| r.quarantined).count(),
 +            ddr_blocks: held.clone().count(),
 +            ddr_bytes: held.map(|a| a.size).sum(),
@@ -197,7 +199,7 @@ index 8d30fe8..9cd0dd0 100644
          }
      }
  
-@@ -303,7 +357,69 @@ impl Default for MockDevice {
+@@ -417,7 +471,69 @@ impl Default for MockDevice {
      }
  }
  
@@ -265,9 +267,9 @@ index 8d30fe8..9cd0dd0 100644
 +    }
 +
      fn any_core_busy(&self, now: Instant) -> bool {
-         self.busy_until.iter().flatten().any(|&t| t > now)
+         self.exec_until.iter().flatten().any(|&t| t > now)
      }
-@@ -430,7 +546,7 @@ impl MockDevice {
+@@ -575,7 +691,7 @@ impl MockDevice {
          if size == 0 || size > st.max_dma_bytes as u64 || ptr.checked_add(size).is_none() {
              return Err(mock_errno("DMA_ALLOC", libc::EINVAL));
          }
@@ -276,7 +278,7 @@ index 8d30fe8..9cd0dd0 100644
              return Err(mock_errno("DMA_ALLOC", libc::EBUSY));
          }
          let pinned = st
-@@ -447,11 +563,12 @@ impl MockDevice {
+@@ -592,11 +708,12 @@ impl MockDevice {
              return Err(mock_errno("DMA_ALLOC", libc::ENOMEM));
          }
          st.registered.insert(
@@ -290,7 +292,7 @@ index 8d30fe8..9cd0dd0 100644
              },
          );
          st.stats.dma_pin_count += 1;
-@@ -461,11 +578,17 @@ impl MockDevice {
+@@ -606,11 +723,17 @@ impl MockDevice {
  
      fn unregister_dma(&self, ptr: u64, size: u64, direction: DmaDirection) -> Result<()> {
          let mut st = self.state.lock().expect("mock lock");
@@ -309,7 +311,7 @@ index 8d30fe8..9cd0dd0 100644
              return Err(mock_errno("DMA_FREE", libc::EINVAL));
          };
          if reg.size != size || reg.direction != direction {
-@@ -474,7 +597,7 @@ impl MockDevice {
+@@ -619,7 +742,7 @@ impl MockDevice {
          if reg.inflight.is_some() {
              return Err(mock_errno("DMA_FREE", libc::EBUSY));
          }
@@ -318,8 +320,8 @@ index 8d30fe8..9cd0dd0 100644
          st.stats.dma_unpin_count += 1;
          Ok(())
      }
-@@ -497,7 +620,7 @@ impl MockDevice {
-         }
+@@ -642,7 +765,7 @@ impl MockDevice {
+         let fault_after = st.dma_fault_after;
          let reg = st
              .registered
 -            .get_mut(&base)
@@ -327,7 +329,7 @@ index 8d30fe8..9cd0dd0 100644
              .ok_or(IoctlError::DmaNotRegistered { ptr: base })?;
          if reg.inflight.is_some() {
              return Err(mock_errno("DMA_TRANSACTION", libc::EBUSY));
-@@ -548,7 +671,7 @@ impl MockDevice {
+@@ -710,7 +833,7 @@ impl MockDevice {
              }
          }
          st.registered
@@ -336,16 +338,16 @@ index 8d30fe8..9cd0dd0 100644
              .expect("active registration")
              .inflight = None;
          st.stats.dma_inflight -= 1;
-@@ -579,7 +702,7 @@ impl AriesDevice for MockDevice {
+@@ -741,7 +864,7 @@ impl AriesDevice for MockDevice {
              pcie_gen: 4,
              pcie_lanes: 8,
-             driver_version: "1.15.0-open1-mock".to_owned(),
+             driver_version: MOCK_DRIVER_VERSION.to_owned(),
 -            active_fds: 1,
 +            active_fds: st.telemetry.active_fds as u16,
              monitor_fds: 0,
          })
      }
-@@ -600,7 +723,7 @@ impl AriesDevice for MockDevice {
+@@ -762,7 +885,7 @@ impl AriesDevice for MockDevice {
              ddr_banks: st.ddr_banks,
              ddr_total_bytes: total,
              ddr_free_bytes: free,
@@ -354,7 +356,7 @@ index 8d30fe8..9cd0dd0 100644
              monitor_fds: 0,
              hwmon_registered: 1,
              max_dma_bytes: st.max_dma_bytes as u32,
-@@ -669,16 +792,27 @@ impl AriesDevice for MockDevice {
+@@ -831,7 +954,13 @@ impl AriesDevice for MockDevice {
              st.free_extents.insert(alloc_end, ext_end - alloc_end);
          }
  
@@ -369,9 +371,10 @@ index 8d30fe8..9cd0dd0 100644
          st.stats.ddr_alloc_count += 1;
          Ok(alloc_addr)
      }
- 
+@@ -839,9 +968,14 @@ impl AriesDevice for MockDevice {
      fn free_ddr(&self, phy_addr: u64) -> Result<()> {
          let mut st = self.state.lock().expect("mock lock");
+         st.ddr_free_attempts += 1;
 -        let Some(&size) = st.allocs.get(&phy_addr) else {
 +        let Some(alloc) = st
 +            .allocs
@@ -384,7 +387,7 @@ index 8d30fe8..9cd0dd0 100644
          if self.strict_dma {
              assert!(
                  !st.registered
-@@ -691,31 +825,7 @@ impl AriesDevice for MockDevice {
+@@ -854,31 +988,7 @@ impl AriesDevice for MockDevice {
                  return Err(mock_errno("FREE_NPU_DDR", libc::EIO));
              }
          }
@@ -417,7 +420,7 @@ index 8d30fe8..9cd0dd0 100644
          Ok(())
      }
  
-@@ -763,7 +873,7 @@ impl AriesDevice for MockDevice {
+@@ -926,7 +1036,7 @@ impl AriesDevice for MockDevice {
              assert!(
                  !st.registered
                      .iter()
@@ -426,7 +429,7 @@ index 8d30fe8..9cd0dd0 100644
                  "host storage released while DMA registration is live"
              );
              st.stats.dma_host_releases += 1;
-@@ -937,7 +1047,12 @@ impl AriesDevice for MockDevice {
+@@ -1100,7 +1210,12 @@ impl AriesDevice for MockDevice {
  
      fn process_snapshots(&self) -> Result<Vec<ProcessInfo>> {
          let st = self.state.lock().expect("mock lock");
@@ -440,7 +443,7 @@ index 8d30fe8..9cd0dd0 100644
          Ok(vec![ProcessInfo {
              pid: std::process::id() as libc::c_int,
              count: (st.stats.infer_count + st.stats.cq_infer_count) as libc::c_int,
-@@ -973,6 +1088,29 @@ impl AriesDevice for MockDevice {
+@@ -1160,6 +1275,29 @@ impl AriesDevice for MockDevice {
  mod dma_tests {
      use super::*;
  
@@ -471,10 +474,10 @@ index 8d30fe8..9cd0dd0 100644
      fn dead_dma_rejects_free_of_both_failed_and_idle_registrations() {
          let buffers = [[1u8; 64], [2u8; 64]];
 diff --git a/crates/aries-rt/Cargo.toml b/crates/aries-rt/Cargo.toml
-index 67cf73c..bf255bc 100644
+index c65260c..87278ec 100644
 --- a/crates/aries-rt/Cargo.toml
 +++ b/crates/aries-rt/Cargo.toml
-@@ -18,3 +18,7 @@ thiserror.workspace = true
+@@ -22,3 +22,7 @@ zune-jpeg.workspace = true
  
  [lints]
  workspace = true
@@ -484,7 +487,7 @@ index 67cf73c..bf255bc 100644
 +test = true
 diff --git a/crates/aries-rt/examples/dma_hold.rs b/crates/aries-rt/examples/dma_hold.rs
 new file mode 100644
-index 0000000..0d76445
+index 0000000..a346606
 --- /dev/null
 +++ b/crates/aries-rt/examples/dma_hold.rs
 @@ -0,0 +1,308 @@

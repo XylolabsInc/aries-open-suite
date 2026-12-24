@@ -3,7 +3,7 @@
 
 # DMA fault-injection test
 
-Checks that the driver and runtime keep their buffers when a DMA stop cannot be confirmed. A test-only driver build makes one stop report failure, and the `dma_hold` example checks the result. It needs driver and runtime v0.1.1 or later.
+Checks that the driver and runtime keep their buffers when a DMA stop cannot be confirmed. A test-only driver build makes one stop report failure, and the `dma_hold` example checks the result. The patches fit the driver and runtime that this repository pins.
 
 ## Build
 
